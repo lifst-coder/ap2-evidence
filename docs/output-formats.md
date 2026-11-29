@@ -2,7 +2,20 @@
 
 `ap2-evidence verify` and `ap2-evidence demo` take `--format text|md|json|issue|html`
 (default `text`). `--out FILE` writes the output as UTF-8 and prints one line on stderr:
-`wrote FILE (VERDICT: ...)`.
+`wrote FILE (VERDICT: ...)`. Files written with `--out` and `--out-dir` have LF line endings on
+every system, so they can be compared byte for byte; output redirected from stdout gets the
+platform's line endings (CRLF on Windows). On a console or pipe whose code page cannot show a
+character, the character is written as a backslash escape (`\uXXXX`); a pipe in a legacy code
+page (cp949, cp1252, ...) is written as ASCII with such escapes, because the program reading it
+may decode it with another code page. Set `PYTHONIOENCODING=utf-8` to get UTF-8 instead.
+
+This page describes the verification report and the batch summary. The other two outputs
+have their own pages: the readiness assessment of `ap2-evidence assess` (text, md, html,
+json; [readiness-assessment.md](https://github.com/lifst-coder/ap2-evidence/blob/main/docs/readiness-assessment.md))
+and the signed record of `ap2-evidence record make`
+([verification-record.md](https://github.com/lifst-coder/ap2-evidence/blob/main/docs/verification-record.md)).
+Each has a JSON Schema in `ap2_evidence/schemas/` (`assessment.schema.json`,
+`record.schema.json`). All of them follow the rules for untrusted values below.
 
 ## text, md and html
 
@@ -52,11 +65,44 @@ need to know SD-JWT:
 8. **Glossary** containing only the terms that occur in that report (open / closed mandate,
    segment, disclosure, key binding, pinned key, checkout_hash, receipt reference, ...).
 
+A report written by a batch run with `--link-payments` (`verify FOLDER --link-payments
+--out-dir DIR`) differs in four places, so that the header and the first section agree with
+each other:
+
+- The counts line says what it counts: `Checks: pass 72, fail 0, warn 0, skip 14 (checks of
+  this bundle alone); checks across bundles: pass 2, fail 1, warn 1, skip 0`.
+- **2. Across bundles (read together with --link-payments)** is a numbered section right after
+  the conclusion (in Markdown `## 2. Across bundles (read together with --link-payments)`;
+  in HTML after "What to do next"): the verdict of the bundle taken alone, the results of LK01-LK04 and the other files of
+  the run it is related to ([linking-payments.md](https://github.com/lifst-coder/ap2-evidence/blob/main/docs/linking-payments.md)).
+  The sections after it are numbered one higher.
+- The broken-links section is **Broken links in this bundle alone (N)**; when no single-bundle
+  check failed but a check across bundles did, it says "None in this bundle alone. The bundle is
+  FAILED because of a check across bundles (section 2)."
+- When a check across bundles changes the verdict, the finding says so and names the verdict
+  the bundle has alone; *What this means* is the text of that check's reason code
+  (`LINK_MEANINGS` in `checks.py`: for LK02 one payment authorisation used for more than one
+  payment, for LK03 one checkout paid under two or more authorisations, for LK04 a budget or a
+  number of payments exceeded by the payments in the folder); and *What to do next* starts with
+  the steps of the checks across bundles. A failed LK02 or LK03 ends with a sentence that names
+  the files holding the payments. A bundle whose own authorisation shows no payment but whose
+  checkout other bundles paid twice is not FAILED: LK03 warns (`checkout_paid_twice_elsewhere`)
+  and says that this bundle does not show a payment of its own.
+
+A bundle verified alone never has any of this. In every report, "Nothing more is needed for
+what this tool checks" is the next step only of a VERIFIED bundle with no other step; it never
+follows a FAILED or INCOMPLETE verdict.
+
+When `--skew` is not the default of 300 seconds, a line right under the counts says so:
+`Clock skew allowed: 600 seconds (the default is 300); the order of events was checked with
+this tolerance.` `--skew` is at most 86400 seconds (one day): with a larger tolerance the
+order-of-events checks would accept almost any order.
+
 The first lines of the text report (here of `ap2-evidence demo`, 86 checks) are:
 
 ```text
-AP2 evidence report (ap2-evidence 0.1.0, AP2 v0.2)
-==================================================
+AP2 evidence report (ap2-evidence 0.2.0.dev0, AP2 v0.2)
+=======================================================
 VERDICT: VERIFIED (keys: supplied in bundle, not pinned)
 Checks: pass 74, fail 0, warn 0, skip 12
 ```
@@ -145,7 +191,8 @@ Fixed by `src/ap2_evidence/schemas/report.schema.json` (installed with the packa
 members: `schema_version`, `tool`, `ap2_spec`, `generated_at`, `verdict`, `outcome`,
 `key_trust`,
 `summary`, `conclusion`, `finding`, `meaning`, `next_steps`, `broken_links`, `not_verified`,
-`warnings`, `evidence`, `checks`, `limits`, `inputs`, `options`.
+`warnings`, `evidence`, `checks`, `limits`, `inputs`, `options`, and `linked` in a report
+written by a batch run with `--link-payments` (see below).
 
 `conclusion` is one string: the verdict, the finding, what it means and the key-trust caveat.
 `finding` and `meaning` are those parts on their own, and `next_steps` is the list of steps.
@@ -155,7 +202,40 @@ independent; see *Root causes*). The evidence section may contain `keys`: every 
 was used, with its role, full thumbprint, what it verified (`used_for`), what it was expected
 to but did not verify (`failed_for`) and where it came from; and `note`, the bundle's free text.
 Every check object has `id`, `group`, `title`, `status`, `required`, `detail`, `hint`,
-`expected`, `actual`, `spec_ref`, `blocked_by`, `key_provenance` and `reason`.
+`expected`, `actual`, `spec_ref`, `blocked_by`, `key_provenance` and `reason`. CR04 and PR04
+also have `reference_form` when they pass: `sdk` when the receipt's `reference` is the SHA-256
+of the closed mandate's issuer-signed JWT, as the upstream SDK computes it, or `prose` when it
+hashes the closed mandate segment with its disclosures, as the specification text describes it
+(both are accepted; see [spec-notes.md](https://github.com/lifst-coder/ap2-evidence/blob/main/docs/spec-notes.md)).
+No other result has this member. Read it instead of the wording of `detail`, which may change.
+
+A report written by a batch run with `--link-payments` also has `linked`: `verdict_alone` (the
+verdict of the bundle on its own), `open_mandate` and `closed_mandate` (identities: SHA-256,
+base64url, of the canonical JSON of the signed payload of the open and the closed payment
+mandate, independent of signature and header; not the value a receipt's `reference` carries),
+`payment` (the payment the bundle shows of its own, or null), `payment_group` (the payment the
+bundle belongs to, as every count across bundles counts payments: bundles with the same value
+are one payment; the value is the first file name of that payment's files), `not_compared` (other
+files of the run the linker could not identify, LK01 `identity_unreadable`, with which this
+bundle was therefore not compared), `related` (the other files of the run that share this
+bundle's mandate, checkout, evidence, payment id or bytes, each with its `relations`, from
+`identical file`, `same mandates and receipts`, `same payment`, `same closed payment mandate`,
+`same open payment mandate`, `same checkout` and `same payment id, other outcome`; the first three
+make two files one payment, the last says they are not; at most 100), `related_omitted` (how many more there are) and `checks` (LK01-LK04, with the
+same members as other checks, group `linked`, never required). `verdict` then includes these
+checks; `summary`, `checks`, `broken_links` and `not_verified` hold the single-bundle checks
+only. A bundle verified alone never has `linked`.
+
+The JSON batch summary of a run with `--link-payments` has, in `linking`, `files` and `payments`
+(the bundles read together and the distinct payments among them, by `payment_group`) and
+`unidentified` (the files LK01 marks `identity_unreadable`); each row's `link` has its
+`payment_group`. `linking.payments_max` is the number of payments if every grouping the receipts
+leave open is a separate payment, and `linking.uncertain` says why (`receipts_without_id`,
+`payment_id_reused`); `payments` is then the lower bound. The text summary prints the same counts
+on one line ("4 bundle file(s) hold 2 distinct payment(s)", or "2 bundle file(s) hold 1 or 2
+distinct payment(s): ..." for a range). A linked report also has `payment_group_certain` (the
+group without those uncertain joins) and `count_uncertain` (the reason, or null). The JSON
+assessment has `overall.payments_max`, `overall.payments_uncertain` and `overall.unidentified`.
 
 `reason` is `null` for PASS and a short snake_case code otherwise. Codes are stable; new ones
 may be added. Generic codes:
@@ -186,6 +266,7 @@ step of every code): `parse_error`,
 `checkout_canceled`, `checkout_not_final`, `merchant_not_allowed`,
 `payee_not_allowed`, `none_revealed`, `no_merchant`, `merchant_unreadable`,
 `line_items_unreadable`, `item_not_acceptable`, `quantity_exceeded`, `requirement_unfilled`,
+`empty_acceptable_items`,
 `too_many_lines`, `transaction_id_mismatch`, `checkout_hash_mismatch`, `reference_mismatch`,
 `reference_unverifiable_withheld`,
 `issuer_jwt_form_with_withheld`, `amount_above_max`, `amount_below_min`, `currency_mismatch`,
@@ -198,7 +279,12 @@ step of every code): `parse_error`,
 `conflicting_outcome`, `success_with_error`, `prose_receipt_form`, `declined`, `rejected`,
 `receipt_before_mandate`, `issuer_mismatch`, and for the bundle checks `not_object`,
 `bad_version`, `bad_member_type`, `too_long`, `unknown_member`, `no_artifacts`, `invalid_key`,
-`unknown_role`, `no_keys`.
+`unknown_role`, `no_keys`. The checks across bundles add `duplicate_file`, `duplicate_evidence`,
+`same_payment_partial`, `payment_id_reused`, `receipt_outcome_differs`, `identity_unreadable`
+(LK01 WARN, and the SKIP of LK02-LK04 for that bundle), `closed_mandate_reused`,
+`closed_mandate_presented_again`, `checkout_paid_twice`, `checkout_paid_twice_elsewhere`,
+`checkout_payment_repeated`, `count_uncertain` (LK04 WARN), `history_currency_mismatch` and
+`occurrences_exceeded` (LK04 also uses PM39's `budget_exceeded` and `currency_mismatch`).
 
 ## issue
 

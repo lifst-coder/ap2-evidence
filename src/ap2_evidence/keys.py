@@ -298,6 +298,64 @@ def load_key_file(path: str, flag: str) -> list[ImportedKey]:
     ]
 
 
+SIGNING_KEY_FORMS = (
+    "an unencrypted EC P-256 private key in PEM, either PKCS#8 ('-----BEGIN PRIVATE KEY-----', "
+    "as written by 'ap2-evidence record new-key' or 'openssl genpkey -algorithm EC -pkeyopt "
+    "ec_paramgen_curve:P-256') or SEC1 ('-----BEGIN EC PRIVATE KEY-----', as written by "
+    "'openssl ecparam -name prime256v1 -genkey -noout')"
+)
+"""What ``--signing-key`` accepts (used in messages)."""
+
+
+def load_signing_key(path: str) -> ec.EllipticCurvePrivateKey:
+    """Read the private key a verification record is signed with (``--signing-key``).
+
+    Only unencrypted PEM (PKCS#8 or SEC1) EC P-256 keys are accepted; the key material is
+    never echoed in a message. There is no passphrase prompt, so that the tool stays
+    non-interactive.
+
+    Raises:
+        InputError: If the file cannot be read or is not such a key.
+    """
+    data = read_bytes(path, "signing key file", MAX_KEY_FILE_BYTES)
+    text = data.decode("ascii", "replace")
+    where = f"signing key file {Path(path).name}"
+    if "ENCRYPTED" in text:
+        raise InputError(
+            f"{where} is encrypted with a passphrase, and this tool never prompts for one; "
+            "write an unencrypted copy for the signing run, for example 'openssl pkey -in "
+            "FILE -out plain.pem', keep it private and delete it afterwards"
+        )
+    if "PRIVATE KEY-----" not in text:
+        hint = " (it holds a public key or certificate)" if "-----BEGIN" in text else ""
+        raise InputError(f"{where} is not a PEM private key{hint}; give {SIGNING_KEY_FORMS}")
+    try:
+        key: Any = serialization.load_pem_private_key(data, password=None)
+    except (ValueError, TypeError):
+        raise InputError(
+            f"{where} could not be read as a PEM private key; give {SIGNING_KEY_FORMS}"
+        ) from None
+    except Exception:  # noqa: BLE001 - e.g. UnsupportedAlgorithm
+        raise InputError(f"{where} holds an unsupported key; give {SIGNING_KEY_FORMS}") from None
+    if not isinstance(key, ec.EllipticCurvePrivateKey) or not isinstance(key.curve, ec.SECP256R1):
+        raise InputError(f"{where} is not an EC P-256 key; give {SIGNING_KEY_FORMS}")
+    return key
+
+
+def generate_signing_key() -> ec.EllipticCurvePrivateKey:
+    """Generate a new EC P-256 private key for signing verification records."""
+    return ec.generate_private_key(ec.SECP256R1())
+
+
+def signing_key_pem(key: ec.EllipticCurvePrivateKey) -> bytes:
+    """The unencrypted PKCS#8 PEM form of a private key."""
+    return key.private_bytes(
+        serialization.Encoding.PEM,
+        serialization.PrivateFormat.PKCS8,
+        serialization.NoEncryption(),
+    )
+
+
 def collect_role_keys(files: dict[str, list[str]]) -> RoleKeys:
     """Load every ``--issuer-key`` / ``--merchant-key`` / ``--processor-key`` file by role."""
     out = RoleKeys()

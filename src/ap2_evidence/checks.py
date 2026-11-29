@@ -85,7 +85,7 @@ def _chain_defs(prefix: str, kind: str) -> list[CheckDef]:
             "Root token algorithm is ES256",
             True,
             "The 'alg' header of the root (issuer-signed) token is ES256. 'none', HMAC (HS*) and "
-            "EdDSA are rejected; this version verifies ES256 / P-256 only.",
+            "EdDSA are rejected; this tool verifies ES256 / P-256 only.",
             "Confirms that the signature algorithm is fixed. Without this, an attacker who can "
             "choose the algorithm could make a forged token 'verify'.",
             f'{SCH}/types/jwk.json (alg ES256); {SPEC} "Payment Mandate" (no deterministic '
@@ -351,7 +351,7 @@ _DEFS: list[CheckDef] = [
         "Every key under keys.* (and --trusted-keys) is a P-256 public JWK; roles are "
         "mandate_issuer, merchant, payment_processor.",
         "Confirms that the supplied keys are well-formed public keys; a malformed or private key "
-        "signals a careless or manipulated bundle.",
+        "means the bundle was assembled wrongly or changed afterwards.",
         f"{SCH}/types/jwk.json",
     ),
     *_chain_defs("CM", "checkout"),
@@ -732,6 +732,86 @@ REGISTRY: dict[str, CheckDef] = {d.id: d for d in _DEFS}
 if len(REGISTRY) != len(_DEFS):  # pragma: no cover - guards against copy/paste errors
     raise RuntimeError("duplicate check id in registry")
 
+# ------------------------------------------------------------------ checks across bundles
+
+LINK_GROUP = "linked"
+LINK_GROUP_TITLE = "Across bundles (verify FOLDER --link-payments, and assess)"
+_LINK = "docs/linking-payments.md (this tool's design)"
+LINK_REGISTRY: dict[str, CheckDef] = {
+    d.id: d
+    for d in [
+        CheckDef(
+            "LK01",
+            LINK_GROUP,
+            "Same payment in other files",
+            False,
+            "Whether another file of the batch run holds this payment's evidence: the same file "
+            "byte for byte, the same four artifacts (compared by their signed contents, so another "
+            "signature over the same contents is the same artifact) with other bundle members, or "
+            "the same closed payment mandate with the same payment receipt, a receipt for the same "
+            "payment id or without one, or none; or a receipt for the same payment id under "
+            "another closed mandate for the same checkout and amount (a retry). Such files count "
+            "as one payment. Also WARN when receipts with one payment id contradict each other "
+            "(a different checkout or amount, or another outcome), and when the bundle could not "
+            "be identified at all.",
+            "Flags evidence stored twice, so that it is not taken for a second payment and is "
+            "counted once in the spending history.",
+            _LINK,
+            worst="WARN",
+        ),
+        CheckDef(
+            "LK02",
+            LINK_GROUP,
+            "Closed payment mandate used for one payment only",
+            False,
+            "The closed payment mandate (identified by its signed contents, not by its signature) "
+            "appears in no other bundle with a different payment. FAIL when the payment processor "
+            "signed receipts that count, report success and carry different payment ids for it; "
+            "WARN when it appears with another receipt that does not show a second completed "
+            "payment (a receipt without a payment id never does).",
+            "Confirms that one payment authorisation was not used for two payments. Each bundle "
+            "of such a pair is consistent in itself; only the two together show the second use.",
+            f'{SPEC} "Payment Mandate"; {_LINK}',
+        ),
+        CheckDef(
+            "LK03",
+            LINK_GROUP,
+            "Checkout paid only once",
+            False,
+            "No other bundle holds a different closed payment mandate for the same checkout: the "
+            "same merchant-signed checkout contents, the same checkout id under the same merchant "
+            "key, or (when the checkout JWT is not disclosed) the same transaction_id. FAIL when "
+            "two of them have payment receipts that count and report success for different "
+            "payments, for each bundle that holds one of those payments; WARN otherwise.",
+            "Confirms that one checkout was not paid twice under two separate payment "
+            "authorisations.",
+            f"{SCH}/payment_mandate.json (transaction_id); {_LINK}",
+        ),
+        CheckDef(
+            "LK04",
+            LINK_GROUP,
+            "Cumulative budget / recurrence with the payments in this folder",
+            False,
+            "PM39's rule, evaluated with the earlier payments in the folder under the same open "
+            "payment mandate as history (instead of --prior-total / --prior-uses). A payment "
+            "counts when its mandate signatures and fields verified (PM03, PM08, PM09, PM13) and "
+            "its payment receipt counts and reports success; a declined payment spends nothing. "
+            "The folder history is a lower bound: FAIL is shown, PASS is not, and PM39 stays a "
+            "required SKIP. WARN instead of PASS when the receipts do not say how many payments "
+            "some of the files involved show (count_uncertain).",
+            "Finds a budget or use limit that the payments in the folder exceed together, which "
+            "no single bundle can show.",
+            f'{PMD} "Budget", "Agent Recurrence"; {_LINK}',
+        ),
+    ]
+}
+"""Checks run only by a batch run with ``--link-payments``; never part of a single report."""
+
+
+def check_def(check_id: str) -> CheckDef:
+    """The definition of a check of :data:`REGISTRY` or :data:`LINK_REGISTRY`."""
+    return REGISTRY.get(check_id) or LINK_REGISTRY[check_id]
+
 
 # --------------------------------------------------------------------------- reason codes
 
@@ -756,6 +836,10 @@ class ReasonText:
 
 _ASK_AS_ISSUED = "Ask {party} for {doc} exactly as it was issued, with all of its disclosures."
 _ASK_COPY = "Ask {party} for a complete, unmodified copy of {doc}."
+_KEEP_ONE = (
+    "Keep one complete copy of each payment's evidence (both mandates and both receipts); the "
+    "copies change no verdict."
+)
 _ASK_AGENT_LIMIT = (
     "Ask the agent provider why its agent approved this although the user's mandate does not "
     "allow it."
@@ -814,7 +898,7 @@ REASONS: dict[str, ReasonText] = {
         _GET_KEY,
     ),
     "x5c_unsupported": ReasonText(
-        "The {signer}'s signature relies on a certificate chain (x5c), which this version cannot "
+        "The {signer}'s signature relies on a certificate chain (x5c), which this tool does not "
         "check.",
         "Get the {signer}'s public key itself from a source you trust and re-run with "
         "--trusted-keys.",
@@ -1001,11 +1085,25 @@ REASONS: dict[str, ReasonText] = {
     "item_not_acceptable": ReasonText(
         "The checkout contains an item the user did not allow.", _ASK_AGENT_LIMIT
     ),
+    "item_not_revealed": ReasonText(
+        "The checkout contains an item that is not among the allowed items shown in this "
+        "bundle; some allowed items are not shown, and the item may be one of them, so the "
+        "bundle cannot show that it was allowed.",
+        "Ask the agent provider for the open checkout mandate with all of its disclosures as "
+        "issued, and check again.",
+    ),
     "quantity_exceeded": ReasonText(
         "The checkout contains more of an item than the user allowed.", _ASK_AGENT_LIMIT
     ),
     "requirement_unfilled": ReasonText(
         "The checkout does not contain an item the user's mandate requires.", _ASK_AGENT_LIMIT
+    ),
+    "empty_acceptable_items": ReasonText(
+        "A line-item requirement of the user's mandate has an empty list of acceptable items. "
+        "This tool reads it as 'any item', as the upstream AP2 SDK does, so no item in the "
+        "checkout is rejected under this constraint; the AP2 specification text does not say "
+        "what an empty list means.",
+        "Ask the mandate issuer whether the user meant to allow any item.",
     ),
     "too_many_lines": ReasonText(
         "The checkout has more lines than this tool evaluates.", "Check the items by hand."
@@ -1341,6 +1439,107 @@ CHECK_REASONS: dict[tuple[str, str], ReasonText] = {
         "it is right, ask the agent provider why its agent approved a payment that takes the "
         "total over the user's budget.",
     ),
+    ("LK01", "duplicate_file"): ReasonText(
+        "Another file in this folder is an exact copy of this bundle; both are counted as one "
+        "payment.",
+        _KEEP_ONE,
+    ),
+    ("LK01", "duplicate_evidence"): ReasonText(
+        "Another file in this folder holds the same mandates and receipts (the same signed "
+        "contents, possibly with other signatures); both are counted as one payment.",
+        _KEEP_ONE,
+    ),
+    ("LK01", "same_payment_partial"): ReasonText(
+        "Another file in this folder holds the same payment: the same payment authorisation with "
+        "the same receipt, a receipt for the same payment id or without one, or a retry for the "
+        "same checkout and amount with the same payment id; both are counted as one payment.",
+        _KEEP_ONE,
+    ),
+    ("LK01", "payment_id_reused"): ReasonText(
+        "Another file in this folder has a Payment Receipt with the same payment id from the same "
+        "payment processor, but for a different checkout or amount: the processor's receipts "
+        "contradict each other. They are counted as one payment, which may hide a payment.",
+        "Ask the payment processor which payments it made under this payment id; nothing in the "
+        "stored evidence can settle it.",
+    ),
+    ("LK01", "receipt_outcome_differs"): ReasonText(
+        "Another file in this folder has a Payment Receipt with the same payment id from the same "
+        "payment processor that reports another outcome (one success, one declined). The files "
+        "are not copies of one payment.",
+        "Ask the payment processor which outcome is final for this payment id; nothing in the "
+        "stored evidence can settle it.",
+    ),
+    ("LK01", "identity_unreadable"): ReasonText(
+        "The checks across bundles could not identify this bundle (the signed contents of one of "
+        "its tokens cannot be written as canonical JSON), so it was not compared with the other "
+        "files: whether its payment was made twice or counts against a budget cannot be told.",
+        "Find out why this token's signed contents cannot be read, with the party that signed it.",
+    ),
+    ("LK04", "count_uncertain"): ReasonText(
+        "The receipts in this folder do not say how many payments some files show (one payment "
+        "id for different checkouts or amounts, or receipts without a payment id for a checkout "
+        "that another receipt paid), and the budget or use limit depends on it.",
+        "Ask the payment processor which payments it made under this mandate.",
+    ),
+    **{
+        (cid, "identity_unreadable"): ReasonText(
+            "Not evaluated: the checks across bundles could not identify this bundle (see LK01), "
+            "so it was not compared with the other files.",
+            "Find out why this token's signed contents cannot be read, with the party that "
+            "signed it.",
+        )
+        for cid in ("LK02", "LK03", "LK04")
+    },
+    ("LK02", "closed_mandate_reused"): ReasonText(
+        "The agent's payment authorisation in this bundle was used for more than one payment: the "
+        "payment processor signed receipts for different payments under it.",
+        "Ask the payment processor for every payment it processed under this authorisation, and "
+        "the agent provider why one authorisation was used more than once.",
+    ),
+    ("LK02", "closed_mandate_presented_again"): ReasonText(
+        "The agent's payment authorisation in this bundle appears in another file with a different "
+        "receipt, but the receipts do not show a second completed payment.",
+        "Ask the payment processor whether more than one payment was processed under this "
+        "authorisation.",
+    ),
+    ("LK03", "checkout_paid_twice"): ReasonText(
+        "The merchant's checkout of this payment was paid more than once: under separate payment "
+        "authorisations, this one among them, the payment processor reports success for "
+        "different payments.",
+        "Ask the merchant and the payment processor whether the checkout was charged twice and "
+        "whether one payment was refunded.",
+    ),
+    ("LK03", "checkout_paid_twice_elsewhere"): ReasonText(
+        "The checkout of this payment authorisation was paid more than once under other payment "
+        "authorisations in this folder; this bundle has no Payment Receipt that counts and "
+        "reports success, so it does not show a payment of its own.",
+        "Ask the merchant and the payment processor whether the checkout was charged twice, and "
+        "the agent provider why it made more than one payment authorisation for it.",
+    ),
+    ("LK03", "checkout_payment_repeated"): ReasonText(
+        "Another payment authorisation in this folder is for the same checkout, but its receipts "
+        "do not show that both payments went through.",
+        "Ask the payment processor whether the checkout was charged more than once.",
+    ),
+    ("LK04", "budget_exceeded"): ReasonText(
+        "Together with the earlier payments in this folder under the same mandate, this payment "
+        "exceeds the user's budget. Payments that are not in the folder can only add to the total.",
+        "Ask the agent provider why its agent approved a payment that takes the total over the "
+        "user's budget.",
+    ),
+    ("LK04", "occurrences_exceeded"): ReasonText(
+        "Together with the earlier payments in this folder under the same mandate, this payment "
+        "is more than the number of payments the user allowed.",
+        "Ask the agent provider why its agent made more payments than the user's mandate allows.",
+    ),
+    ("LK04", "currency_mismatch"): ReasonText(
+        "This payment is not in the currency of the user's budget.",
+        _ASK_AGENT_LIMIT,
+    ),
+    ("LK04", "history_currency_mismatch"): ReasonText(
+        "The earlier payments in this folder are in another currency than the budget, so they "
+        "cannot be added up."
+    ),
     **{
         (f"{p}04", code): ReasonText(
             f"Part of the user's {words} was changed after they were signed.",
@@ -1401,6 +1600,12 @@ CHECK_REASONS: dict[tuple[str, str], ReasonText] = {
         "Ask the agent provider for the open payment mandate with all of its disclosures as "
         "issued.",
     ),
+    ("CM35", "none_revealed"): ReasonText(
+        "The bundle shows none of the items the user allowed, so it cannot show that the items "
+        "in the checkout were allowed.",
+        "Ask the agent provider for the open checkout mandate with all of its disclosures as "
+        "issued.",
+    ),
     ("CM35", "malformed_checkout"): ReasonText(
         "The items in the merchant's checkout are not readable line items, so the checkout "
         "cannot match the items the user allowed.",
@@ -1408,6 +1613,952 @@ CHECK_REASONS: dict[tuple[str, str], ReasonText] = {
     ),
 }
 """Wording for (check, reason) pairs where the generic :data:`REASONS` text is too vague."""
+
+# --------------------------------------------------------------------------- what to change
+
+
+@dataclass(frozen=True)
+class Fix:
+    """What has to change in a system so that a result does not occur again.
+
+    This is for the team that builds or runs the system that produces and stores the evidence
+    (the readiness assessment's fix list), not for the analyst of one dispute (that is
+    :attr:`ReasonText.action`). Same placeholders as :class:`ReasonText`, plus ``{maker}``
+    (who produced the document the check reads).
+
+    Attributes:
+        change: One or two sentences: what to change.
+        who: Who can change it.
+    """
+
+    change: str
+    who: str
+
+
+_STORER = "the party storing evidence"
+_RUNNER = "whoever runs the verifier"
+_STORE_AS_ISSUED = (
+    "Store {doc} exactly as the agent presented it, with all of its disclosures; a withheld part "
+    "cannot be recovered from the bundle later."
+)
+_STORE_RAW = (
+    "Store {doc} exactly as received, as one text token: do not re-encode, re-format, truncate "
+    "or wrap it."
+)
+_CONFORMING = (
+    "Issue {doc} with a conforming SD-JWT library: every disclosure referenced once by a "
+    "digest, no digest repeated, sha-256 as _sd_alg."
+)
+_LIMIT_ENFORCE = (
+    "Make the agent check every limit of the user's open {kind} mandate before it signs, and "
+    "refuse (or ask the user) when the checkout or payment is outside a limit."
+)
+_TIME = (
+    "Keep the clocks of the systems that sign mandates and receipts in step (NTP), and make the "
+    "agent sign only while the user's open mandate is in force."
+)
+_KEY_PIN = (
+    "Obtain the {signer}'s public key from the {signer} through a channel you trust, keep it "
+    "outside the evidence, and give it to the verifier ({keyopt} or --trusted-keys)."
+)
+
+FIXES: dict[str, Fix] = {
+    # generic codes
+    "missing_artifact": Fix("Store {doc} with every transaction, as {party} returns it.", _STORER),
+    "no_key": Fix(_KEY_PIN, f"{_STORER} and the {{signer}} (who must supply its public key)"),
+    "x5c_unsupported": Fix(
+        "Obtain the {signer}'s public key itself (not only its certificate chain) and pin it "
+        "({keyopt} or --trusted-keys); this tool does not validate x5c chains.",
+        f"{_STORER} and the {{signer}}",
+    ),
+    "key_not_pinned": Fix(_KEY_PIN, f"{_STORER} and the {{signer}}"),
+    "internal_error": Fix(
+        "Report the input to the ap2-evidence maintainers (with test data only); meanwhile check "
+        "{doc} by hand.",
+        _RUNNER,
+    ),
+    # parsing and token structure
+    "parse_error": Fix(_STORE_RAW, f"{_STORER} and {{maker}}"),
+    "alg_not_allowed": Fix(
+        "Sign {doc} with ES256 (ECDSA P-256 with SHA-256), the algorithm AP2 v0.2 evidence uses.",
+        "{maker}",
+    ),
+    "signature_invalid": Fix(
+        "Check that the key given to the verifier for the {signer} is the key the {signer} signs "
+        "with. If it is, find the step that changes {doc} after it is signed (re-serialised "
+        "JSON, changed encoding or whitespace) and store the token exactly as received.",
+        f"{_RUNNER} (the keys), then the {{signer}} or {_STORER}",
+    ),
+    "unreferenced_disclosure": Fix(
+        "Store {doc} exactly as presented, with its disclosures unchanged; find the step that "
+        "edits, re-orders or replaces disclosures after signing.",
+        f"{_STORER} and {{maker}}",
+    ),
+    "duplicate_disclosure": Fix(
+        "Store {doc} exactly as presented; find the step that copies a disclosure twice.",
+        f"{_STORER} and {{maker}}",
+    ),
+    "digest_reused": Fix(_CONFORMING, "{maker}"),
+    "disclosure_kind_mismatch": Fix(_CONFORMING, "{maker}"),
+    "claim_collision": Fix(_CONFORMING, "{maker}"),
+    "bad_digest": Fix(_CONFORMING, "{maker}"),
+    "sd_not_array": Fix(_CONFORMING, "{maker}"),
+    "nested_too_deep": Fix(
+        "Issue {doc} without nesting selectively disclosable claims more deeply than its schema "
+        "needs.",
+        "{maker}",
+    ),
+    "unsupported_sd_alg": Fix(
+        "Issue {doc} with sha-256 as the disclosure hash (_sd_alg).", "{maker}"
+    ),
+    "unresolvable": Fix(_CONFORMING, "{maker}"),
+    "no_mandate_object": Fix(
+        "Issue {doc} with its mandate in delegate_payload, as the AP2 SDK does.", "{maker}"
+    ),
+    "multiple_mandate_objects": Fix(
+        "Issue {doc} with exactly one mandate in delegate_payload.", "{maker}"
+    ),
+    "wrong_vct": Fix(
+        "Issue {doc} with the AP2 v0.2 type (vct) of the mandate it is, and store each mandate "
+        "under its own member of the bundle.",
+        f"{{maker}} and {_STORER}",
+    ),
+    "no_cnf_jwk": Fix(
+        "Issue the open {kind} mandate with cnf.jwk naming the agent's public key.",
+        "the mandate issuer",
+    ),
+    "invalid_cnf_jwk": Fix(
+        "Issue the open {kind} mandate with cnf.jwk holding a valid EC P-256 public key (only "
+        "kty, crv, x, y and optional kid).",
+        "the mandate issuer",
+    ),
+    "wrong_typ": Fix(
+        "Have the agent sign the closed {kind} mandate with the header typ kb+sd-jwt.",
+        "the agent provider",
+    ),
+    "intermediate_typ": Fix(
+        "Store the final agent-signed closed {kind} mandate, not an intermediate delegation step.",
+        f"the agent provider and {_STORER}",
+    ),
+    "binding_claim_count": Fix(
+        "Have the agent put exactly one sd_hash (the hash of the open mandate as presented) into "
+        "the closed {kind} mandate.",
+        "the agent provider",
+    ),
+    "binding_mismatch": Fix(
+        "Store the open {kind} mandate exactly as the agent presented it when it signed, in the "
+        "same bundle as the closed mandate; do not swap or re-serialise either part.",
+        f"{_STORER} and the agent provider",
+    ),
+    "cnf_in_closed": Fix(
+        "Have the agent sign closed {kind} mandates without a cnf claim (AP2 v0.2 closed "
+        "mandates are final).",
+        "the agent provider",
+    ),
+    "missing_field": Fix(
+        "Fill every field the AP2 schema requires in {doc} before it is signed.", "{maker}"
+    ),
+    "wrong_type": Fix(
+        "Write every field of {doc} with the JSON type the AP2 schema requires (integers for "
+        "amounts and times).",
+        "{maker}",
+    ),
+    "aud_mismatch": Fix(
+        "Have the agent present the mandate to the recipient it is meant for (aud), and give "
+        "the verifier the audience you expect.",
+        f"the agent provider and {_RUNNER}",
+    ),
+    "nonce_mismatch": Fix(
+        "Store with each transaction the nonce of its own session, and have the agent sign each "
+        "closed mandate with the nonce it was given.",
+        f"the agent provider and {_STORER}",
+    ),
+    "aud_missing": Fix(
+        "Have the agent name the recipient (aud) in every closed mandate.", "the agent provider"
+    ),
+    "nonce_missing": Fix(
+        "Have the agent put the session's nonce into every closed mandate.", "the agent provider"
+    ),
+    "no_kb_iat": Fix(
+        "Have the agent put its signing time (iat) into every closed mandate.", "the agent provider"
+    ),
+    "iat_not_integer": Fix(
+        "Have the agent write the signing time (iat) as whole Unix seconds.", "the agent provider"
+    ),
+    "signed_before_open": Fix(_TIME, "the agent provider and the mandate issuer"),
+    "signed_after_expiry": Fix(_TIME, "the agent provider"),
+    "open_iat_after_exp": Fix(
+        "Issue open mandates whose expiry (exp) is after their issue time (iat).",
+        "the mandate issuer",
+    ),
+    "after_closed_exp": Fix(
+        "Give --at a time inside the mandate's validity, or check why the payment was made after "
+        "the mandate expired.",
+        f"{_RUNNER}, then the agent provider",
+    ),
+    "not_valid_at": Fix(
+        "Give --at a time inside the mandate's validity, or check why the payment was made "
+        "outside it.",
+        f"{_RUNNER}, then the agent provider",
+    ),
+    "delegation_unsupported": Fix(
+        "Use AP2 v0.2 mandates with one or two segments (open and closed); agent-to-agent "
+        "delegation chains cannot be verified with this tool.",
+        "the agent provider",
+    ),
+    "unknown_constraint_type": Fix(
+        "Issue open mandates only with the constraint types defined by AP2 v0.2.",
+        "the mandate issuer",
+    ),
+    "preset_claim_changed": Fix(
+        "Make the agent copy every value the user fixed in the open {kind} mandate unchanged "
+        "into the closed mandate.",
+        "the agent provider",
+    ),
+    # constraints
+    "malformed_constraint": Fix(
+        "Issue the user's limits in the form the AP2 v0.2 schema gives for each constraint type.",
+        "the mandate issuer",
+    ),
+    "missing_required_constraint": Fix(
+        "Issue the open {kind} mandate with every limit its schema expects.", "the mandate issuer"
+    ),
+    "no_constraints": Fix(
+        "Issue open mandates with the limits the user set (amount, merchants, items); a mandate "
+        "without limits lets the agent buy anything.",
+        "the mandate issuer",
+    ),
+    "hidden_constraint": Fix(_STORE_AS_ISSUED, f"{_STORER} and the agent provider"),
+    "withheld_claim": Fix(_STORE_AS_ISSUED, f"{_STORER} and the agent provider"),
+    "none_revealed": Fix(_STORE_AS_ISSUED, f"{_STORER} and the agent provider"),
+    "item_not_revealed": Fix(_STORE_AS_ISSUED, f"{_STORER} and the agent provider"),
+    "merchant_not_allowed": Fix(_LIMIT_ENFORCE, "the agent provider"),
+    "payee_not_allowed": Fix(_LIMIT_ENFORCE, "the agent provider"),
+    "item_not_acceptable": Fix(_LIMIT_ENFORCE, "the agent provider"),
+    "quantity_exceeded": Fix(_LIMIT_ENFORCE, "the agent provider"),
+    "requirement_unfilled": Fix(
+        "Make the agent fill every line-item requirement of the user's mandate completely, as "
+        "the AP2 prose requires (the SDK accepts a partly filled one).",
+        "the agent provider",
+    ),
+    "empty_acceptable_items": Fix(
+        "List the items the user allowed in every acceptable_items array; do not rely on an "
+        "empty list to mean 'any item', which only the upstream SDK defines.",
+        "the mandate issuer",
+    ),
+    "too_many_lines": Fix(
+        "Check this checkout by hand; it has more lines than this tool evaluates.", _RUNNER
+    ),
+    "too_large": Fix("Check this limit by hand; it is larger than this tool evaluates.", _RUNNER),
+    "empty_checkout": Fix(
+        "Have the merchant sign checkouts that list the items bought.", "the merchant"
+    ),
+    "amount_above_max": Fix(_LIMIT_ENFORCE, "the agent provider"),
+    "amount_below_min": Fix(_LIMIT_ENFORCE, "the agent provider"),
+    "currency_mismatch": Fix(_LIMIT_ENFORCE, "the agent provider"),
+    "instrument_not_allowed": Fix(_LIMIT_ENFORCE, "the agent provider"),
+    "no_instrument": Fix(
+        "Have the agent name the card or account used in every closed payment mandate.",
+        "the agent provider",
+    ),
+    "pisp_not_allowed": Fix(_LIMIT_ENFORCE, "the agent provider"),
+    "no_pisp": Fix(
+        "Have the agent name the payment initiation provider in the closed payment mandate when "
+        "the user's limit refers to one.",
+        "the agent provider",
+    ),
+    "execution_date_before_window": Fix(_LIMIT_ENFORCE, "the agent provider"),
+    "execution_date_after_window": Fix(_LIMIT_ENFORCE, "the agent provider"),
+    "malformed_mandate": Fix(
+        "Write every value of {doc} in the form its AP2 schema requires.", "{maker}"
+    ),
+    "budget_exceeded": Fix(
+        "Enforce the user's budget across payments: keep a running total per open payment "
+        "mandate and refuse a payment that would exceed it.",
+        "the agent provider",
+    ),
+    "occurrences_exceeded": Fix(
+        "Enforce the user's limit on the number of payments: count the payments per open "
+        "payment mandate and refuse one more than allowed.",
+        "the agent provider",
+    ),
+    "recurrence_malformed": Fix(
+        "Issue the rule for repeated payments in the form the AP2 v0.2 schema gives.",
+        "the mandate issuer",
+    ),
+    "recurrence_missing_companion": Fix(
+        "Issue a rule for repeated payments together with the amount or budget limit it needs.",
+        "the mandate issuer",
+    ),
+    "history_needed": Fix(
+        "Keep, for each open payment mandate, the amount and the number of every payment made "
+        "under it, so that budgets and use limits can be checked when a payment is disputed.",
+        _STORER,
+    ),
+    "cumulative_unverifiable": Fix(
+        "Keep, for each open payment mandate, the amount and the number of every payment made "
+        "under it, so that budgets and use limits can be checked when a payment is disputed.",
+        _STORER,
+    ),
+    "history_currency_mismatch": Fix(
+        "Keep the payment history of each open payment mandate in the currency of its budget.",
+        f"{_STORER} and {_RUNNER}",
+    ),
+    # checkout JWT and links between the documents
+    "checkout_jwt_missing": Fix(
+        "Store the closed checkout mandate with the merchant's signed checkout (checkout_jwt) "
+        "disclosed.",
+        f"{_STORER} and the agent provider",
+    ),
+    "not_jws": Fix(_STORE_RAW, f"{_STORER} and {{maker}}"),
+    "payload_not_object": Fix(_STORE_RAW, f"{_STORER} and {{maker}}"),
+    "hash_mismatch": Fix(
+        "Store the merchant's signed checkout exactly as the agent hashed it (checkout_hash); do "
+        "not re-serialise it.",
+        f"{_STORER} and the agent provider",
+    ),
+    "checkout_hash_missing": Fix(
+        "Have the agent put checkout_hash (the hash of the merchant's signed checkout) into the "
+        "closed checkout mandate.",
+        "the agent provider",
+    ),
+    "not_ascii": Fix(
+        "Have the merchant sign checkouts as ASCII JSON (non-ASCII characters escaped), so that "
+        "their hash is unambiguous.",
+        "the merchant",
+    ),
+    "malformed_checkout": Fix(
+        "Have the merchant sign checkouts in the UCP Checkout format with well-typed members.",
+        "the merchant",
+    ),
+    "not_ucp": Fix("Have the merchant sign checkouts in the UCP Checkout format.", "the merchant"),
+    "no_merchant": Fix(
+        "Have the merchant name itself (merchant id, name, website) in every signed checkout.",
+        "the merchant",
+    ),
+    "merchant_unreadable": Fix(
+        "Have the merchant name itself (merchant id, name, website) in every signed checkout.",
+        "the merchant",
+    ),
+    "line_items_unreadable": Fix(
+        "Have the merchant sign checkouts with readable line items (item id and quantity).",
+        "the merchant",
+    ),
+    "checkout_canceled": Fix(
+        "Make the agent approve and pay only checkouts that are ready for payment, not canceled "
+        "ones.",
+        "the agent provider and the merchant",
+    ),
+    "checkout_not_final": Fix(
+        "Make the agent approve only checkouts that the merchant marked ready for payment.",
+        "the agent provider and the merchant",
+    ),
+    "transaction_id_mismatch": Fix(
+        "Store the payment mandate in the same bundle as the checkout it pays, and make the "
+        "agent set transaction_id to that checkout's hash.",
+        f"{_STORER} and the agent provider",
+    ),
+    "checkout_hash_mismatch": Fix(
+        "Store the payment mandate in the same bundle as the checkout mandate it belongs to.",
+        f"{_STORER} and the agent provider",
+    ),
+    "reference_mismatch": Fix(
+        "Store each document in the bundle of the transaction it refers to; do not mix "
+        "documents of different transactions.",
+        _STORER,
+    ),
+    "reference_unverifiable_withheld": Fix(
+        "Store the open checkout mandate exactly as issued, with all of its disclosures, so that "
+        "the payment's reference to it can be checked.",
+        f"{_STORER} and the agent provider",
+    ),
+    "issuer_jwt_form_with_withheld": Fix(
+        "Store the open checkout mandate exactly as issued, with all of its disclosures.",
+        f"{_STORER} and the agent provider",
+    ),
+    "amount_mismatch": Fix(
+        "Make the agent pay exactly the total of the merchant's signed checkout, in its currency.",
+        "the agent provider",
+    ),
+    "negative_total": Fix(
+        "Have the merchant sign checkouts with a total that is not negative.", "the merchant"
+    ),
+    "no_single_total": Fix(
+        "Have the merchant sign checkouts that state exactly one total.", "the merchant"
+    ),
+    "total_unreadable": Fix(
+        "Have the merchant sign checkouts with a readable total (amount in minor units and "
+        "currency).",
+        "the merchant",
+    ),
+    "payee_mismatch": Fix(
+        "Make the agent pay the merchant named in the signed checkout and no one else.",
+        "the agent provider",
+    ),
+    "payee_details_differ": Fix(
+        "Make the agent copy the payee's name and website from the merchant's signed checkout.",
+        "the agent provider",
+    ),
+    "merchant_details_differ": Fix(
+        "Keep the merchant's name and website in the user's mandate the same as the merchant "
+        "uses in its checkouts.",
+        "the mandate issuer and the merchant",
+    ),
+    "agent_key_differs": Fix(
+        "Have one agent key approve both the checkout and the payment of one transaction.",
+        "the agent provider",
+    ),
+    "issuer_key_differs": Fix(
+        "Issue the open checkout mandate and the open payment mandate of one transaction with the "
+        "same mandate-issuer key.",
+        "the mandate issuer",
+    ),
+    # receipts
+    "sd_jwt_receipt": Fix(
+        "Issue {doc} as a plain signed JWT (JWS), as the AP2 SDK's receipt client does.", "{party}"
+    ),
+    "unsigned_receipt": Fix(
+        "Have {party} return {doc} as a signed receipt (JWS), and store that.",
+        f"{{party}} and {_STORER}",
+    ),
+    "conflicting_outcome": Fix("Issue {doc} with one outcome only.", "{party}"),
+    "success_with_error": Fix(
+        "Issue {doc} without an error code when the outcome is success.", "{party}"
+    ),
+    "receipt_before_mandate": Fix(
+        "Keep the clock of {party} in step (NTP), and issue a receipt only after the mandate it "
+        "answers.",
+        "{party}",
+    ),
+    "issuer_mismatch": Fix("Have {party} name itself as the issuer (iss) of {doc}.", "{party}"),
+    # bundle
+    "not_object": Fix(
+        "Store each transaction's evidence as one bundle in the documented format (ap2-evidence "
+        "pack builds one).",
+        _STORER,
+    ),
+    "bad_version": Fix(
+        "Store bundles with bundle_version ap2-evidence/1 (ap2-evidence pack builds one).",
+        _STORER,
+    ),
+    "bad_member_type": Fix(
+        "Store each member of the bundle with the type the bundle format gives (tokens as "
+        "strings).",
+        _STORER,
+    ),
+    "too_long": Fix(
+        "Check the bundle member that is this long; a token of this size is not one AP2 produces.",
+        _STORER,
+    ),
+    "unknown_member": Fix("Use only the member names of the bundle format.", _STORER),
+    "no_artifacts": Fix(
+        "Store the two mandates and the two receipts of every transaction in its bundle.", _STORER
+    ),
+    "invalid_key": Fix(
+        "Replace the invalid key with the party's EC P-256 public key, obtained from that party.",
+        f"{_STORER} and {_RUNNER}",
+    ),
+    "unknown_role": Fix(
+        "Give keys only under the roles mandate_issuer, merchant and payment_processor.",
+        f"{_STORER} and {_RUNNER}",
+    ),
+    "no_keys": Fix(
+        "Obtain the public keys of the mandate issuer, the merchant and the payment processor "
+        "through a channel you trust, and give them to the verifier (--trusted-keys).",
+        f"{_STORER} and {_RUNNER}",
+    ),
+    # what the relying party expected (EX checks)
+    "agent_key_mismatch": Fix(
+        "Check the agent key you expect; if it is right, find out why the mandates name another "
+        "agent key.",
+        f"{_RUNNER}, then the agent provider",
+    ),
+    "checkout_id_mismatch": Fix(
+        "Check that the bundle is stored under the right order (checkout id).",
+        f"{_STORER} and {_RUNNER}",
+    ),
+    "merchant_id_mismatch": Fix(
+        "Check that the bundle is stored under the right merchant.", f"{_STORER} and {_RUNNER}"
+    ),
+    "total_mismatch": Fix(
+        "Compare the expected total with the merchant's records; if it is right, find out why "
+        "the checkout total differs.",
+        f"{_RUNNER}, then the merchant",
+    ),
+    "constraint_missing": Fix(
+        "Issue open mandates with every limit your rules require.", "the mandate issuer"
+    ),
+    # checks across bundles
+    "duplicate_file": Fix("Store each payment's evidence once, as one complete bundle.", _STORER),
+    "duplicate_evidence": Fix(
+        "Store each payment's evidence once, as one complete bundle.", _STORER
+    ),
+    "same_payment_partial": Fix(
+        "Store each payment's evidence once, as one complete bundle with both receipts.", _STORER
+    ),
+    "payment_id_reused": Fix(
+        "Nothing can be changed in the stored evidence: only the payment processor can say "
+        "whether one payment id was given to two payments, and give each payment its own id.",
+        "the payment processor",
+    ),
+    "receipt_outcome_differs": Fix(
+        "Nothing can be changed in the stored evidence: only the payment processor can say "
+        "which of its receipts for this payment id is final.",
+        "the payment processor",
+    ),
+    "identity_unreadable": Fix(
+        "Have the signer issue tokens whose signed contents are plain JSON values (no number "
+        "too large for a float); the stored token itself cannot be changed.",
+        "the party that signed the token",
+    ),
+    "count_uncertain": Fix(
+        "Nothing can be changed in the stored evidence: only the payment processor can say how "
+        "many payments it made, and give each payment its own payment id.",
+        "the payment processor",
+    ),
+    "closed_mandate_reused": Fix(
+        "Make sure that a closed payment mandate can be paid only once: refuse, or flag for "
+        "review, a payment under an authorisation that was already paid.",
+        "the agent provider and the payment processor",
+    ),
+    "closed_mandate_presented_again": Fix(
+        "Store one bundle per payment attempt and keep the receipt of each attempt with it, so "
+        "that a retry cannot be taken for a second payment.",
+        f"{_STORER} and the payment processor",
+    ),
+    "checkout_paid_twice": Fix(
+        "Make sure that a checkout can be paid only once: refuse, or flag for review, a second "
+        "payment authorisation for a checkout that was already paid.",
+        "the agent provider and the payment processor",
+    ),
+    "checkout_paid_twice_elsewhere": Fix(
+        "Make sure that a checkout can be paid only once, and make the agent sign one payment "
+        "authorisation per checkout: refuse, or flag for review, a second authorisation for a "
+        "checkout that was already paid.",
+        "the agent provider and the payment processor",
+    ),
+    "checkout_payment_repeated": Fix(
+        "Store one bundle per payment attempt and keep the receipt of each attempt with it, so "
+        "that a retry cannot be taken for a second payment.",
+        f"{_STORER} and the agent provider",
+    ),
+}
+"""What to change, and who can change it, for every reason code that can become a finding of
+the readiness assessment (FAIL, a required SKIP or WARN). Codes that need no change (``blocked``,
+``not_applicable``, ``no_expected_value``, ``no_at``, ``not_expected``, ``no_constraint``,
+``typ_variant``, ``prose_receipt_form``, ``declined``, ``rejected``) are in :data:`NO_FIX`."""
+
+NO_FIX = frozenset(
+    {
+        "blocked",
+        "not_applicable",
+        "no_expected_value",
+        "no_at",
+        "not_expected",
+        "no_constraint",
+        "typ_variant",
+        "prose_receipt_form",
+        "declined",
+        "rejected",
+        "unspecified",
+    }
+)
+"""Reason codes that never call for a change to the evidence or the system that makes it."""
+
+_SIG_FIX_CHECKS = ("CM03", "PM03", "CM32", "CR02", "PR02")
+
+CHECK_FIXES: dict[tuple[str, str], Fix] = {
+    **{
+        (f"{p}08", "signature_invalid"): Fix(
+            f"Make the agent sign the closed {k} mandate with the key the open mandate names "
+            "(cnf.jwk), and store the token exactly as signed.",
+            "the agent provider",
+        )
+        for p, k in (("CM", "checkout"), ("PM", "payment"))
+    },
+    **{
+        (f"{p}08", "alg_not_allowed"): Fix(
+            f"Make the agent sign the closed {k} mandate with ES256 and the key the open mandate "
+            "names (cnf.jwk).",
+            "the agent provider",
+        )
+        for p, k in (("CM", "checkout"), ("PM", "payment"))
+    },
+    ("CM01", "parse_error"): Fix(
+        "Store the checkout mandate chain exactly as the agent presented it (open~~closed), as "
+        "one text token without line breaks or quotes.",
+        f"{_STORER} and the agent provider",
+    ),
+    ("PM01", "parse_error"): Fix(
+        "Store the payment mandate chain exactly as the agent presented it (open~~closed), as "
+        "one text token without line breaks or quotes.",
+        f"{_STORER} and the agent provider",
+    ),
+    ("CR01", "not_jws"): Fix(
+        "Store the Checkout Receipt exactly as the merchant returned it (a signed JWT), not a "
+        "decoded copy.",
+        f"{_STORER} and the merchant",
+    ),
+    ("PR01", "not_jws"): Fix(
+        "Store the Payment Receipt exactly as the payment processor returned it (a signed JWT), "
+        "not a decoded copy.",
+        f"{_STORER} and the payment processor",
+    ),
+    ("CR04", "reference_mismatch"): Fix(
+        "Store with each checkout mandate the Checkout Receipt the merchant issued for it; do not "
+        "attach the receipt of another checkout.",
+        f"{_STORER} and the merchant",
+    ),
+    ("PR04", "reference_mismatch"): Fix(
+        "Store with each payment mandate the Payment Receipt the payment processor issued for "
+        "it; do not attach the receipt of another payment.",
+        f"{_STORER} and the payment processor",
+    ),
+    ("PM30", "reference_mismatch"): Fix(
+        "Store the payment mandate in the same bundle as the checkout it pays.",
+        f"{_STORER} and the agent provider",
+    ),
+    ("PM31", "reference_mismatch"): Fix(
+        "Store the payment mandate in the same bundle as the open checkout mandate it refers to "
+        "(payment.reference), exactly as issued.",
+        f"{_STORER} and the agent provider",
+    ),
+    ("CM31", "hash_mismatch"): Fix(
+        "Store the merchant's signed checkout exactly as the agent hashed it (checkout_hash); do "
+        "not re-serialise it.",
+        f"{_STORER} and the agent provider",
+    ),
+    ("CR03", "missing_field"): Fix(
+        "Have the merchant issue Checkout Receipts with every field of the AP2 receipt schema.",
+        "the merchant",
+    ),
+    ("PR03", "missing_field"): Fix(
+        "Have the payment processor issue Payment Receipts with every field of the AP2 receipt "
+        "schema.",
+        "the payment processor",
+    ),
+    ("CM35", "malformed_checkout"): Fix(
+        "Have the merchant sign checkouts whose line items each have an item id and a positive "
+        "quantity.",
+        "the merchant",
+    ),
+    ("CM33", "malformed_checkout"): Fix(
+        "Have the merchant sign checkouts in the UCP Checkout format with well-typed members.",
+        "the merchant",
+    ),
+    ("XC01", "currency_mismatch"): Fix(
+        "Make the agent pay in the currency of the merchant's signed checkout.",
+        "the agent provider",
+    ),
+    ("CM34", "no_merchant"): Fix(
+        "Have the merchant name itself (merchant id, name, website) in every signed checkout.",
+        "the merchant",
+    ),
+    ("LK04", "budget_exceeded"): Fix(
+        "Enforce the user's budget across payments: keep a running total per open payment "
+        "mandate and refuse a payment that would exceed it.",
+        "the agent provider",
+    ),
+    ("LK04", "occurrences_exceeded"): Fix(
+        "Enforce the user's limit on the number of payments: count the payments per open "
+        "payment mandate and refuse one more than allowed.",
+        "the agent provider",
+    ),
+    ("LK04", "currency_mismatch"): Fix(
+        "Make the agent pay under a budget only in the budget's currency.", "the agent provider"
+    ),
+    ("LK04", "history_currency_mismatch"): Fix(
+        "Pay under one open payment mandate in the currency of its budget only.",
+        "the agent provider",
+    ),
+}
+"""(check, reason) pairs whose change differs from the reason's :data:`FIXES` entry."""
+
+
+def _plain_chain(p: str, k: str) -> dict[str, str]:
+    return {
+        f"{p}01": f"The {k} mandate can be read",
+        f"{p}02": f"The user's {k} instructions use the expected signature algorithm",
+        f"{p}03": f"The user's {k} instructions carry a valid mandate-issuer signature",
+        f"{p}04": f"The user's {k} instructions are unchanged since signing",
+        f"{p}05": f"The user's {k} instructions are of the right type",
+        f"{p}06": f"The user's {k} instructions name the agent's key",
+        f"{p}07": f"The agent's {k} approval is marked as an agent approval",
+        f"{p}08": f"The agent's {k} approval is signed by the agent the user authorised",
+        f"{p}09": f"The agent's {k} approval belongs to the user's {k} instructions",
+        f"{p}10": f"The agent's {k} approval is unchanged since signing",
+        f"{p}11": f"The agent's {k} approval is of the right type",
+        f"{p}12": f"The agent's {k} approval cannot be passed on",
+        f"{p}13": f"The agent's {k} approval has all required fields",
+        f"{p}14": f"The {k} mandate was meant for the expected recipient",
+        f"{p}15": f"The {k} mandate belongs to the expected session",
+        f"{p}16": f"The agent approved the {k} while the user's instructions were in force",
+        f"{p}17": f"Every limit in the user's {k} instructions is of a known type",
+        f"{p}18": f"The agent kept the values the user fixed for the {k}",
+        f"{p}19": f"The {k} mandate was valid at the time given",
+        f"{p}20": f"The {k} mandate has a form this tool verifies",
+        f"{p}21": f"The user's {k} limits are well-formed",
+        f"{p}22": f"No limit of the {k} mandate was withheld",
+    }
+
+
+PLAIN_TITLES: dict[str, str] = {
+    "B01": "The evidence bundle can be read",
+    "B02": "Every document is kept",
+    "B03": "The keys stored with the evidence are valid",
+    **_plain_chain("CM", "checkout"),
+    "CM30": "The merchant's signed checkout is kept",
+    "CM31": "The agent approved exactly the merchant's checkout",
+    "CM32": "The merchant's checkout carries a valid merchant signature",
+    "CM33": "The merchant's checkout is readable and ready for payment",
+    "CM34": "The merchant is one the user allowed",
+    "CM35": "The items bought are ones the user allowed",
+    **_plain_chain("PM", "payment"),
+    "PM30": "The payment is for the checkout in the bundle",
+    "PM31": "The payment authorisation refers to the checkout authorisation in the bundle",
+    "PM32": "The amount is within the user's limit",
+    "PM33": "The payee is one the user allowed",
+    "PM34": "The card or account is one the user allowed",
+    "PM35": "The payment initiation provider is one the user allowed",
+    "PM36": "The payment date is within the dates the user allowed",
+    "PM37": "The payment is within the user's budget",
+    "PM38": "The user's rule for repeated payments is complete",
+    "PM39": "The user's budget and number of payments can be checked",
+    "XC01": "The amount paid equals the checkout total",
+    "XC02": "The payee is the merchant of the checkout",
+    "XC03": "Checkout and payment were approved by the same agent key",
+    "XC04": "Checkout and payment mandates come from the same mandate issuer key",
+    "CR01": "The Checkout Receipt is a signed receipt",
+    "CR02": "The Checkout Receipt carries a valid merchant signature",
+    "CR03": "The Checkout Receipt has all required fields",
+    "CR04": "The Checkout Receipt is for this checkout",
+    "CR05": "The Checkout Receipt reports success",
+    "CR06": "The Checkout Receipt was issued after the checkout was approved",
+    "CR07": "The Checkout Receipt names the merchant as issuer",
+    "PR01": "The Payment Receipt is a signed receipt",
+    "PR02": "The Payment Receipt carries a valid payment processor signature",
+    "PR03": "The Payment Receipt has all required fields",
+    "PR04": "The Payment Receipt is for this payment",
+    "PR05": "The Payment Receipt reports success",
+    "PR06": "The Payment Receipt was issued after the payment was approved",
+    "PR07": "The Payment Receipt names the payment processor as issuer",
+    "EX01": "The agent key is the one you expected",
+    "EX02": "The checkout is the one you expected",
+    "EX03": "The merchant is the one you expected",
+    "EX04": "The total is the one you expected",
+    "EX05": "The user's mandate has the limits you require",
+    "LK01": "Each payment is stored once",
+    "LK02": "Each payment authorisation was used for one payment only",
+    "LK03": "Each checkout was paid only once",
+    "LK04": "The payments in the folder stay within the user's budget and number of payments",
+}
+"""A plain title for every check, for readers who do not know AP2 (the readiness assessment's
+findings and fix list); :attr:`CheckDef.title` stays the technical name."""
+
+
+_SD: tuple[str, ...] = ("digest_reused", "disclosure_kind_mismatch", "claim_collision")
+_SD += ("bad_digest", "sd_not_array", "nested_too_deep", "unsupported_sd_alg", "unresolvable")
+
+CHECK_RESULTS: dict[str, tuple[str, ...]] = {
+    "B01": ("not_object", "bad_version", "bad_member_type", "too_long", "unknown_member"),
+    "B02": ("missing_artifact", "no_artifacts"),
+    "B03": ("invalid_key", "unknown_role", "no_keys"),
+    **{
+        f"{p}{n}": codes
+        for p in ("CM", "PM")
+        for n, codes in (
+            ("01", ("parse_error",)),
+            ("02", ("alg_not_allowed",)),
+            ("03", ("signature_invalid", "no_key", "x5c_unsupported", "key_not_pinned")),
+            ("04", ("unreferenced_disclosure", "duplicate_disclosure", "no_mandate_object", *_SD)),
+            ("05", ("wrong_vct",)),
+            ("06", ("no_cnf_jwk", "invalid_cnf_jwk")),
+            ("07", ("wrong_typ", "intermediate_typ", "typ_variant")),
+            ("08", ("signature_invalid", "alg_not_allowed")),
+            ("09", ("binding_claim_count", "binding_mismatch", "unsupported_sd_alg")),
+            (
+                "10",
+                ("unreferenced_disclosure", "duplicate_disclosure", "no_mandate_object")
+                + ("multiple_mandate_objects", *_SD),
+            ),
+            ("11", ("wrong_vct",)),
+            ("12", ("cnf_in_closed",)),
+            ("13", ("missing_field", "wrong_type")),
+            ("14", ("aud_mismatch", "aud_missing", "no_expected_value")),
+            ("15", ("nonce_mismatch", "nonce_missing", "no_expected_value")),
+            (
+                "16",
+                ("signed_before_open", "signed_after_expiry", "open_iat_after_exp")
+                + ("no_kb_iat", "iat_not_integer"),
+            ),
+            ("17", ("unknown_constraint_type", "malformed_constraint")),
+            ("18", ("preset_claim_changed", "withheld_claim")),
+            ("19", ("not_valid_at", "after_closed_exp", "no_at")),
+            ("20", ("delegation_unsupported",)),
+            ("21", ("malformed_constraint", "missing_required_constraint", "no_constraints")),
+            ("22", ("hidden_constraint", "withheld_claim")),
+        )
+    },
+    "CM30": ("checkout_jwt_missing", "not_jws", "payload_not_object", "alg_not_allowed"),
+    "CM31": ("hash_mismatch", "checkout_hash_missing", "not_ascii"),
+    "CM32": ("signature_invalid", "no_key", "x5c_unsupported", "key_not_pinned"),
+    "CM33": ("malformed_checkout", "not_ucp", "checkout_canceled", "checkout_not_final"),
+    "CM34": (
+        "merchant_not_allowed",
+        "none_revealed",
+        "merchant_details_differ",
+        "no_merchant",
+        "merchant_unreadable",
+        "withheld_claim",
+        "no_constraint",
+    ),
+    "CM35": (
+        "item_not_acceptable",
+        "item_not_revealed",
+        "none_revealed",
+        "quantity_exceeded",
+        "requirement_unfilled",
+        "empty_acceptable_items",
+        "empty_checkout",
+        "malformed_checkout",
+        "line_items_unreadable",
+        "malformed_constraint",
+        "too_large",
+        "withheld_claim",
+        "no_constraint",
+    ),
+    "PM30": ("transaction_id_mismatch", "checkout_hash_mismatch"),
+    "PM31": (
+        "reference_mismatch",
+        "reference_unverifiable_withheld",
+        "issuer_jwt_form_with_withheld",
+        "withheld_claim",
+        "no_constraint",
+    ),
+    "PM32": (
+        "amount_above_max",
+        "amount_below_min",
+        "currency_mismatch",
+        "malformed_constraint",
+        "withheld_claim",
+        "no_constraint",
+    ),
+    "PM33": (
+        "payee_not_allowed",
+        "none_revealed",
+        "payee_details_differ",
+        "withheld_claim",
+        "no_constraint",
+    ),
+    "PM34": (
+        "instrument_not_allowed",
+        "none_revealed",
+        "no_instrument",
+        "withheld_claim",
+        "no_constraint",
+    ),
+    "PM35": ("pisp_not_allowed", "no_pisp", "withheld_claim", "no_constraint"),
+    "PM36": (
+        "execution_date_before_window",
+        "execution_date_after_window",
+        "malformed_mandate",
+        "withheld_claim",
+        "no_constraint",
+    ),
+    "PM37": ("budget_exceeded", "withheld_claim", "no_constraint"),
+    "PM38": (
+        "recurrence_malformed",
+        "recurrence_missing_companion",
+        "withheld_claim",
+        "no_constraint",
+    ),
+    "PM39": (
+        "history_needed",
+        "budget_exceeded",
+        "occurrences_exceeded",
+        "history_currency_mismatch",
+        "no_constraint",
+    ),
+    "XC01": (
+        "amount_mismatch",
+        "currency_mismatch",
+        "negative_total",
+        "no_single_total",
+        "total_unreadable",
+    ),
+    "XC02": ("payee_mismatch", "payee_details_differ", "merchant_unreadable"),
+    "XC03": ("agent_key_differs",),
+    "XC04": ("issuer_key_differs",),
+    **{
+        f"{p}{n}": codes
+        for p in ("CR", "PR")
+        for n, codes in (
+            ("01", ("not_jws", "sd_jwt_receipt", "unsigned_receipt")),
+            ("02", ("signature_invalid", "no_key", "key_not_pinned")),
+            ("03", ("missing_field", "wrong_type", "conflicting_outcome", "prose_receipt_form")),
+            ("04", ("reference_mismatch",)),
+            ("05", ("declined", "rejected", "success_with_error")),
+            ("06", ("receipt_before_mandate",)),
+            ("07", ("issuer_mismatch",)),
+        )
+    },
+    "EX01": ("agent_key_mismatch", "not_expected"),
+    "EX02": ("checkout_id_mismatch", "not_expected"),
+    "EX03": ("merchant_id_mismatch", "not_expected"),
+    "EX04": ("total_mismatch", "not_expected"),
+    "EX05": ("constraint_missing", "not_expected"),
+    "LK01": ("duplicate_file", "duplicate_evidence", "same_payment_partial")
+    + ("payment_id_reused", "receipt_outcome_differs", "identity_unreadable"),
+    "LK02": ("closed_mandate_reused", "closed_mandate_presented_again", "identity_unreadable"),
+    "LK03": ("checkout_paid_twice", "checkout_paid_twice_elsewhere", "checkout_payment_repeated")
+    + ("identity_unreadable",),
+    "LK04": ("budget_exceeded", "occurrences_exceeded", "currency_mismatch")
+    + ("history_currency_mismatch", "count_uncertain", "identity_unreadable"),
+}
+"""The reason codes each check can report besides the generic ones (``blocked``,
+``missing_artifact``, ``not_applicable``, ``internal_error``); ``explain`` lists them with their
+wording and the change they call for. A test keeps this table in step with what the checks
+report on every fixture."""
+
+
+def fix_for(check_id: str, reason: str | None) -> Fix | None:
+    """The filled-in change and who can make it, or None when no change is called for."""
+    if reason is None or reason in NO_FIX:
+        return None
+    fx = CHECK_FIXES.get((check_id, reason)) or FIXES.get(reason)
+    if fx is None:
+        return None
+    ctx = dict(context(check_id), id=check_id)
+    role = ctx.get("signer", "").replace(" ", "_")
+    ctx["keyopt"] = KEY_OPTIONS.get(role, "--trusted-keys")
+    return Fix(_fill(fx.change, ctx), fx.who.format_map(_Ctx(ctx)))
+
+
+LINK_MEANINGS: dict[tuple[str, str], str] = {
+    ("LK02", "closed_mandate_reused"): "Each bundle is consistent in itself, but read together "
+    "they show one payment authorisation of the agent used for more than one payment: the "
+    "payment processor signed receipts for different payments under it.",
+    ("LK03", "checkout_paid_twice"): "Each bundle is consistent in itself, but read together "
+    "they show one checkout paid under two or more separate payment authorisations, for which "
+    "the payment processor reports success for different payments, although the user approved "
+    "the checkout once.",
+    ("LK04", "budget_exceeded"): "Each bundle is consistent in itself, but read together the "
+    "payments in this folder under the same open payment mandate exceed the user's budget; "
+    "payments that are not in the folder can only add to the total.",
+    ("LK04", "occurrences_exceeded"): "Each bundle is consistent in itself, but read together "
+    "the payments in this folder under the same open payment mandate are more than the number "
+    "of payments the user allowed.",
+    ("LK04", "currency_mismatch"): "This payment is not in the currency of the user's budget, so "
+    "the budget does not cover it.",
+    ("", ""): "Each bundle is consistent in itself, but read together with the other bundles of "
+    "this run it fails a check across bundles.",
+}
+"""'What this means' for a bundle that a check across bundles made FAILED, per reason code."""
+
+LINK_CANNOT_SHOW = (
+    "Until that is explained, this bundle cannot be used to show that the payment was authorised."
+)
+"""The sentence that ends :data:`LINK_MEANINGS` in a report."""
 
 WARN_PHRASES: dict[str, str] = {
     "payee_details_differ": "the payee's name or website differs from the merchant's checkout",
@@ -1420,6 +2571,7 @@ WARN_PHRASES: dict[str, str] = {
     "issuer_key_differs": "the two mandates were signed by different mandate-issuer keys",
     "cumulative_unverifiable": "the user's total budget or repeat limit could not be checked",
     "typ_variant": "a token uses a variant spelling of its type",
+    "empty_acceptable_items": "an empty list of acceptable items was read as 'any item'",
     "prose_receipt_form": "a receipt uses an older form",
     "unknown_member": "the file contains an unknown entry that was ignored",
     "unknown_role": "a key for an unknown role was ignored",
@@ -1446,7 +2598,32 @@ GENERIC_ACTION = "Look at {id} in the list of all checks and ask {party} about i
 
 
 def context(check_id: str) -> dict[str, str]:
-    """Placeholder values (doc, party, signer, kind) for the wording of ``check_id``."""
+    """Placeholder values (doc, party, signer, kind, maker) for the wording of ``check_id``.
+
+    ``maker`` is who produced the document the check reads: the mandate issuer for the open
+    mandate, the agent provider for the closed mandate, the merchant for its checkout and
+    Checkout Receipt, the payment processor for the Payment Receipt.
+    """
+    ctx = _context(check_id)
+    prefix = check_id.rstrip("0123456789")
+    num = int(check_id[len(prefix) :] or 0)
+    if prefix in ("CM", "PM"):
+        if prefix == "CM" and 30 <= num <= 33:
+            maker = "the merchant"
+        elif num in (2, 3, 4, 5, 6, 17, 21):
+            maker = "the mandate issuer"
+        else:
+            maker = "the agent provider"
+    elif prefix in ("CR", "PR"):
+        maker = ctx["party"]
+    elif prefix == "B":
+        maker = _STORER
+    else:
+        maker = "the agent provider"
+    return {**ctx, "maker": maker}
+
+
+def _context(check_id: str) -> dict[str, str]:
     prefix = check_id.rstrip("0123456789")
     num = int(check_id[len(prefix) :] or 0)
     if prefix in ("CM", "PM"):
@@ -1482,6 +2659,13 @@ def context(check_id: str) -> dict[str, str]:
             "party": "the agent provider",
             "signer": "mandate issuer",
             "kind": "checkout",
+        }
+    if prefix == "LK":
+        return {
+            "doc": "the bundles in this folder",
+            "party": "the agent provider",
+            "signer": "payment processor",
+            "kind": "payment",
         }
     if prefix == "XC":
         return {
@@ -1572,6 +2756,26 @@ def checks_markdown() -> str:
             )
         lines.append("")
     lines += [
+        f"## {LINK_GROUP_TITLE}",
+        "",
+        "These checks are not part of the checks above and not in a report of one bundle. They "
+        "run only in a batch run with `--link-payments`, which reads the bundles of the run as one "
+        "set (docs/linking-payments.md), and each report then shows them in a separate section. "
+        "They are never required: a SKIP changes nothing, a FAIL makes the bundle FAILED.",
+        "",
+        f"{len(LINK_REGISTRY)} checks.",
+        "",
+        "| ID | Check | Required | Worst | What it checks | What this check is for | "
+        "Spec reference |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for d in LINK_REGISTRY.values():
+        lines.append(
+            f"| {d.id} | {_md(d.title)} | {'yes' if d.required else 'no'} | {d.worst} | "
+            f"{_md(d.what)} | {_md(d.why)} | {_md(d.spec_ref)} |"
+        )
+    lines.append("")
+    lines += [
         "## Reason codes in plain words",
         "",
         "Reports put the plain sentence before the technical detail of a non-PASS result and "
@@ -1594,5 +2798,31 @@ def checks_markdown() -> str:
     ]
     for (cid, code), rt in CHECK_REASONS.items():
         lines.append(f"| {cid} | `{code}` | {_md(rt.plain)} | {_md(rt.action or '-')} |")
+    lines += [
+        "",
+        "## What to change, and who can change it",
+        "",
+        "The readiness assessment (`ap2-evidence assess`) and `ap2-evidence explain` take the "
+        "change for each finding from this table: what the team that builds or runs the system "
+        "has to change so that the result does not occur again (the next step above is for the "
+        "analyst of one dispute). `{maker}` is who produced the document the check reads. "
+        "Codes without an entry need no change: "
+        + ", ".join(f"`{c}`" for c in sorted(NO_FIX))
+        + ".",
+        "",
+        "| Reason | What to change | Who can change it |",
+        "| --- | --- | --- |",
+    ]
+    for code, fx in FIXES.items():
+        lines.append(f"| `{code}` | {_md(fx.change)} | {_md(fx.who)} |")
+    lines += [
+        "",
+        "Overrides for specific checks:",
+        "",
+        "| Check | Reason | What to change | Who can change it |",
+        "| --- | --- | --- | --- |",
+    ]
+    for (cid, code), fx in CHECK_FIXES.items():
+        lines.append(f"| {cid} | `{code}` | {_md(fx.change)} | {_md(fx.who)} |")
     lines.append("")
     return "\n".join(lines)

@@ -6,6 +6,7 @@ person running the comparison. The clones are read as data; no file in them is e
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -24,6 +25,8 @@ class Repo:
     directory: str
     licence_files: tuple[str, ...] = ("LICENSE",)
     fetch_ref: str = ""
+    pinned_files: tuple[str, ...] = ()
+    """Input files whose SHA-256 is recorded in results.json (as git stores them)."""
 
     def short(self) -> str:
         """Seven-character commit."""
@@ -67,6 +70,13 @@ REPOS: dict[str, Repo] = {
             "trademark restrictions (TRADEMARKS.md)",
             "stafordtituss_amep",
             (),
+            pinned_files=(
+                "packages/conformance/test/fixtures/ap2/sdk-bundles.json",
+                "packages/conformance/test/fixtures/ap2/bundles.json",
+                "packages/conformance/test/fixtures/ap2/sdk-bundles-v2.json",
+                "interop/ap2/verdicts.json",
+                "interop/ap2/verdicts-checkout.json",
+            ),
         ),
         Repo(
             "pulse",
@@ -213,6 +223,16 @@ def commands(repo: Repo) -> list[str]:
         f"git clone --filter=blob:none --no-checkout {repo.url} {d}",
         f"git -C {d} checkout {repo.commit}",
     ]
+
+
+def blob_sha256(path: Path) -> str:
+    """SHA-256 of a file as git stores it: the working copy with CRLF turned back into LF.
+
+    A clone made with ``core.autocrlf=true`` (the Windows default) has CRLF in its working
+    copy; the committed blob, which other people hash with ``git show COMMIT:PATH``, has LF.
+    The text files hashed here contain no CR of their own, so the two agree.
+    """
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
 
 
 def head_commit(clone: Path) -> str | None:

@@ -30,13 +30,67 @@
     "bundles": {"type": "array", "items": {"$ref": "#/$defs/row"}},
     "skipped": {
       "type": "array",
-      "description": "JSON files found in a folder that are not evidence bundles (no bundle_version member). They do not affect the exit code.",
+      "description": "Files found in a folder that were not read as bundles on purpose: JSON that is plainly not an evidence bundle (no bundle_version member and no mandate or receipt member), and files left out with --exclude (reason 'left out with --exclude PATTERN'). They do not affect the exit code. A JSON object without bundle_version that has a mandate or receipt member is a row with verdict ERROR instead.",
       "items": {
         "type": "object",
         "additionalProperties": false,
         "required": ["file", "reason"],
         "properties": {"file": {"type": "string"}, "reason": {"type": "string"}}
       }
+    },
+    "linking": {
+      "description": "Present with --link-payments (enabled true: what reading the bundles together found, see docs/linking-payments.md), or without it when bundles of the run share an open payment mandate (enabled false). Absent otherwise.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enabled", "bundles_sharing_an_open_mandate"],
+          "properties": {
+            "enabled": {"const": false},
+            "bundles_sharing_an_open_mandate": {"type": "integer", "minimum": 2}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enabled", "open_mandates", "duplicate_files", "findings", "cumulative_checked"],
+          "properties": {
+            "enabled": {"const": true},
+            "open_mandates": {
+              "type": "array",
+              "description": "Open payment mandates shared by more than one bundle, with their files. id is the mandate's identity: base64url SHA-256 of the canonical JSON of its signed payload, independent of the signature and the JWS header.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["id", "files"],
+                "properties": {"id": {"type": "string"}, "files": {"type": "array", "items": {"type": "string"}}}
+              }
+            },
+            "duplicate_files": {"type": "array", "description": "Sets of byte-identical files.", "items": {"type": "array", "items": {"type": "string"}}},
+            "findings": {
+              "type": "array",
+              "description": "Every FAIL or WARN of a check across bundles, with the files it concerns. For LK02 and LK03 one file per payment (or per receipt or closed mandate for a WARN): copies of the same payment are named once, under LK01.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["check", "status", "reason", "files"],
+                "properties": {
+                  "check": {"$ref": "#/$defs/link_check_id"},
+                  "status": {"enum": ["FAIL", "WARN"]},
+                  "reason": {"type": "string"},
+                  "files": {"type": "array", "items": {"type": "string"}}
+                }
+              }
+            },
+            "cumulative_checked": {"type": "integer", "minimum": 0, "description": "Bundles whose budget or use limit was evaluated against the earlier payments of the run (LK04 PASS, WARN or FAIL)."},
+            "files": {"type": "integer", "minimum": 0, "description": "Bundles read together."},
+            "payments": {"type": "integer", "minimum": 0, "description": "Distinct payments among them, by the rule of the checks across bundles (the payment_group of the linked reports): copies and other files of one payment are one payment; a declined payment, or one without a receipt, is one too."},
+            "unidentified": {"type": "array", "items": {"type": "string"}, "description": "Files whose identity the linker could not compute (LK01 identity_unreadable): they were compared with identical files only."},
+            "payments_max": {"type": "integer", "minimum": 0, "description": "Distinct payments if every grouping the receipts leave open (receipts without a payment id for one checkout, one payment id for different checkouts or amounts) is a separate payment. payments is the lower bound; the two are equal when the count is certain."},
+            "uncertain": {"type": "array", "items": {"type": "string"}, "description": "Why payments and payments_max differ: receipts_without_id, payment_id_reused. Empty when they do not."}
+          }
+        }
+      ]
     }
   },
   "$defs": {
@@ -51,15 +105,41 @@
         "outcome": {"enum": ["success", "declined", "conflicting", "unknown", null], "description": "Report.outcome: what the receipts claim happened (success; declined per the payment receipt; conflicting = both receipts authentic but they disagree; unknown). Meaningful only when verdict is VERIFIED. null for ERROR rows."},
         "exit_code": {"enum": [0, 1, 2, 3], "description": "The exit code for this bundle alone: from its verdict, or 2 for an ERROR row or when its report could not be written."},
         "key_trust": {"enum": ["pinned", "bundle", "mixed", "none", null], "description": "Where the role keys used came from; null for ERROR rows."},
-        "pass": {"type": "integer", "minimum": 0},
+        "pass": {"type": "integer", "minimum": 0, "description": "Results per status; with --link-payments including the checks across bundles (LK01-LK04)."},
         "fail": {"type": "integer", "minimum": 0},
         "warn": {"type": "integer", "minimum": 0},
         "skip": {"type": "integer", "minimum": 0},
-        "failing_checks": {"type": "array", "items": {"type": "string"}, "description": "IDs of FAIL checks, in report order."},
+        "failing_checks": {"type": "array", "items": {"type": "string"}, "description": "IDs of FAIL checks, in report order; with --link-payments followed by the FAIL checks across bundles (LK*)."},
         "unverified_checks": {"type": "array", "items": {"type": "string"}, "description": "IDs of required checks that are SKIP (why the verdict is INCOMPLETE)."},
         "report": {"type": ["string", "null"], "description": "Path of the per-bundle report written with --out-dir."},
-        "error": {"type": ["string", "null"], "description": "Why the file could not be read (ERROR rows), or, for a verified bundle, why its --out-dir report could not be written (starts with 'report not written:'; the verdict is unchanged and report is null)."}
+        "error": {"type": ["string", "null"], "description": "Why the file could not be read (ERROR rows), or, for a verified bundle, why its --out-dir report could not be written (starts with 'report not written:'; the verdict is unchanged and report is null)."},
+        "link": {
+          "type": "object",
+          "description": "Only with --link-payments, for verified bundles. verdict is then the verdict read together with the other bundles; verdict_alone the verdict of the bundle on its own.",
+          "additionalProperties": false,
+          "required": ["verdict_alone", "open_mandate", "checks", "related_files"],
+          "properties": {
+            "verdict_alone": {"enum": ["VERIFIED", "INCOMPLETE", "FAILED"]},
+            "open_mandate": {"type": ["string", "null"]},
+            "checks": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["id", "status", "reason"],
+                "properties": {
+                  "id": {"$ref": "#/$defs/link_check_id"},
+                  "status": {"enum": ["PASS", "FAIL", "WARN", "SKIP"]},
+                  "reason": {"type": ["string", "null"]}
+                }
+              }
+            },
+            "related_files": {"type": "array", "items": {"type": "string"}, "description": "The files of the report's linked.related (at most 100)."},
+            "payment_group": {"type": ["string", "null"], "description": "The report's linked.payment_group: rows with the same value are one payment."}
+          }
+        }
       }
-    }
+    },
+    "link_check_id": {"type": "string", "pattern": "^LK[0-9]{2}$"}
   }
 }

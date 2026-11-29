@@ -628,6 +628,19 @@ def amep(root: Path) -> list[Vector]:
                         _one_line(det),
                         context=context,
                         notes=notes,
+                        facts={
+                            "amep": {
+                                "fixture": fname,
+                                "bundle": name,
+                                "chain": i,
+                                "payment": p["payment"],
+                                "transaction_id": p.get("transaction_id"),
+                                "outcome": p["outcome"],
+                                "invariant": p.get("invariant"),
+                                "blame": p.get("blame"),
+                                "gaps": gaps,
+                            }
+                        },
                     )
                 )
     return out

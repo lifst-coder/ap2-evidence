@@ -208,8 +208,15 @@ def test_line_items_wildcard_and_hidden() -> None:
         b.open_checkout["constraints"][0]["items"][0]["acceptable_items"] = []  # type: ignore[attr-defined]
 
     r = verify(build(mutate=empty))
-    assert r.check("CM35").status == "PASS"
-    assert "any item" in r.check("CM35").detail
+    cm35 = r.check("CM35")
+    # an empty list is read as "any item", as the upstream SDK does; the specification text
+    # does not define it, so the result is a warning that says so (docs/spec-notes.md R)
+    assert (cm35.status, cm35.reason) == ("WARN", "empty_acceptable_items")
+    assert "read as 'any item' as the upstream SDK reads it" in cm35.detail
+    assert "no checkout item is rejected" in cm35.detail
+    assert "specification text does not define an empty list" in cm35.detail
+    assert r.verdict == "VERIFIED"
+    assert "'any item'" in r.to_text()
 
     def hidden(bundle: dict[str, object]) -> None:
         from helpers import segments

@@ -81,6 +81,56 @@ def _summary_table(doc: dict[str, Any], key: str) -> list[str]:
     return lines
 
 
+READINGS = (
+    ("result", "bundle alone (without context)"),
+    ("result_with_context", "with history (with context)"),
+    ("result_linked", "linked set"),
+)
+_WORST_FIRST = (run.DISAGREE, run.STRICTER, run.AGREE_INCOMPLETE, run.AGREE)
+
+
+def payment_rows(rows: list[dict[str, Any]]) -> dict[tuple[str, str, int], list[dict[str, Any]]]:
+    """AMEP rows grouped by AMEP's own unit, (fixture, bundle, payment index)."""
+    out: dict[tuple[str, str, int], list[dict[str, Any]]] = {}
+    for r in rows:
+        a = (r.get("facts") or {}).get("amep")
+        if a is not None:
+            out.setdefault((a["fixture"], a["bundle"], a["payment"]), []).append(r)
+    return out
+
+
+def merged_class(rows: list[dict[str, Any]], key: str) -> str:
+    """One classification for several presentations of a payment: the least agreeing one."""
+    found = {r[key]["classification"] for r in rows}
+    return next(c for c in _WORST_FIRST if c in found)
+
+
+def units_table(doc: dict[str, Any], group: str) -> list[str]:
+    """Classification counts of one group per reading, per presented chain and per payment."""
+    rows = [r for r in doc["rows"] if r["group"] == group]
+    pays = payment_rows(rows)
+    lines = [
+        "| Reading | Unit | Rows | " + " | ".join(run.CLASSES) + " |",
+        "|---|---|---:|" + "---:|" * len(run.CLASSES),
+    ]
+    for key, label in READINGS:
+        if not all(key in r for r in rows):
+            continue
+        c = _short(rows, key)
+        lines.append(
+            f"| {label} | presented chain | {len(rows)} | "
+            + " | ".join(str(c[cls]) for cls in run.CLASSES)
+            + " |"
+        )
+        pc = Counter(merged_class(rs, key) for rs in pays.values())
+        lines.append(
+            f"| {label} | AMEP payment | {len(pays)} | "
+            + " | ".join(str(pc[cls]) for cls in run.CLASSES)
+            + " |"
+        )
+    return lines
+
+
 def _vector(row: dict[str, Any]) -> str:
     return f"`{row['id']}`" + (" †" if row["resigned"] else "")
 
@@ -89,8 +139,10 @@ def _differences(doc: dict[str, Any]) -> list[str]:
     by_code: dict[str, list[dict[str, Any]]] = {}
     for r in doc["rows"]:
         codes = []
-        for key in ("result", "result_with_context"):
-            res = r[key]
+        for key in ("result", "result_with_context", "result_linked"):
+            res = r.get(key)
+            if res is None:
+                continue
             if res["classification"] in (run.DISAGREE, run.STRICTER) and res["reason"]:
                 codes.append(res["reason"])
         for code in dict.fromkeys(codes):
@@ -108,9 +160,11 @@ def _differences(doc: dict[str, Any]) -> list[str]:
             lines += [reason.position, ""]
             if reason.evidence:
                 lines += ["Evidence:", ""] + [f"- {e}" for e in reason.evidence] + [""]
+            linked = any("result_linked" in r for r in rows)
             lines += [
-                "| Vector | Source file | Author | Without context | With context |",
-                "|---|---|---|---|---|",
+                "| Vector | Source file | Author | Without context | With context |"
+                + (" Linked set |" if linked else ""),
+                "|---|---|---|---|---|" + ("---|" if linked else ""),
             ]
             for r in rows:
                 author = f"{r['expected']}: {r['detail']}"
@@ -123,6 +177,11 @@ def _differences(doc: dict[str, Any]) -> list[str]:
                     f"| {_vector(r)} | `{_cell(r['origin'])}`{_cell(extra)} | {_cell(author)} | "
                     f"{_cell(_result(r['result']))} | "
                     f"{_cell(_result(r['result_with_context']))} |"
+                    + (
+                        f" {_cell(_result(r['result_linked'])) if 'result_linked' in r else '-'} |"
+                        if linked
+                        else ""
+                    )
                 )
             lines.append("")
     if "UNEXPLAINED" in by_code:
@@ -251,6 +310,19 @@ def render(doc: dict[str, Any]) -> str:
         f"matched). {resigned} of the {n} vectors are of this kind; every row from them is marked "
         "†. Their outcome depends on our re-wrapping as well as on the verifier.",
         "",
+    ]
+    for repo in repos.values():
+        files = repo.get("files_sha256")
+        if not files:
+            continue
+        out += [
+            f"Input files of {repo['name']} at `{repo['commit'][:7]}`, SHA-256 of the committed "
+            "content (the git blob, LF line endings, as `git show COMMIT:PATH` prints it):",
+            "",
+        ]
+        out += [f"- `{path}`: `{digest}`" for path, digest in files.items()]
+        out.append("")
+    out += [
         "## How rows are classified",
         "",
         "- **agree**: VERIFIED where the author accepts, FAILED where the author rejects, "
@@ -266,10 +338,48 @@ def render(doc: dict[str, Any]) -> str:
         "",
     ]
     out += [f"- {g['title']}: {CONTEXT.get(g['key'], 'none')}" for g in doc["groups"]]
-    out += ["", "## Results", "", "### Without context", ""]
+    amep_rows = [r for r in doc["rows"] if r["group"] == "amep"]
+    by_fixture: Counter[str] = Counter(r["facts"]["amep"]["fixture"] for r in amep_rows)
+    pay_fixture: Counter[str] = Counter(k[0] for k in payment_rows(amep_rows))
+    chains = ", ".join(f"{n} from `{f}`" for f, n in by_fixture.items()) + (
+        f", {len(amep_rows)} in all"
+    )
+    payments = ", ".join(f"{n} in `{f}`" for f, n in pay_fixture.items()) + (
+        f", {sum(pay_fixture.values())} in all"
+    )
+    out += [
+        "",
+        "AMEP rows are run a third time, **linked set**: the presented chains of one AMEP bundle "
+        "(one scenario), each converted to one of our bundles, are verified as one folder with "
+        "`verify FOLDER --link-payments` and without context (docs/linking-payments.md). This "
+        "is the only reading in which a closed mandate presented twice, or the earlier payments "
+        "under a budget, are visible to us.",
+        "",
+        "## Results",
+        "",
+        "### Without context",
+        "",
+    ]
     out += _summary_table(doc, "result")
     out += ["", "### With context", ""]
     out += _summary_table(doc, "result_with_context")
+    out += [
+        "",
+        "### AMEP fixtures: three readings, two units",
+        "",
+        f"Our AMEP row is a presented chain: {chains}. AMEP's verdict files "
+        "(`interop/ap2/verdicts.json`, `verdicts-checkout.json`) count payments: "
+        f"{payments}, and that is the unit other verifier authors use. The four redeemed-twice "
+        "bundles (`sdk-redeemed-twice` in `sdk-bundles.json` and in `sdk-bundles-v2.json`, "
+        "`s10-redeemed-twice` and `s11-redeemed-twice-small` in `bundles.json`) each hold two "
+        "presented chains but one AMEP payment row; our ids `.p1` and `.p2` number the "
+        "presentations, not payments. Counted per AMEP payment, a payment is `agree` only if "
+        "every presentation of it agrees; otherwise it takes the least agreeing class among "
+        "them (disagree, then stricter, then agree with incomplete input). The tables above "
+        "count presented chains.",
+        "",
+    ]
+    out += units_table(doc, "amep")
     out += [
         "",
         "## Changes made to ap2-evidence because of this comparison",
@@ -282,7 +392,7 @@ def render(doc: dict[str, Any]) -> str:
     out += [
         "## Remaining differences",
         "",
-        "Every vector that is `disagree` or `stricter` in either run, grouped by cause. Each "
+        "Every vector that is `disagree` or `stricter` in any reading, grouped by cause. Each "
         "group states our position and where to check it.",
         "",
     ]
@@ -326,8 +436,14 @@ def render(doc: dict[str, Any]) -> str:
         "also tests our re-wrapping.",
         "- Conformance: a vector set is not the specification, and an author's expected outcome "
         "is that author's reading.",
-        "- Anything about the x402 / settlement layer or about state across payments (replay, "
-        "running totals beyond the `history` option): an evidence bundle does not contain it.",
+        "- Anything about the x402 / settlement layer: an AP2 evidence bundle does not contain it.",
+        "- State across payments outside one AMEP bundle. AMEP's bundles do contain several "
+        "presentations under one mandate (a second use of a closed mandate, earlier payments "
+        "under a budget); our bundle-alone and with-history readings do not see that, because "
+        "our converter splits each AMEP bundle into one bundle per presented chain and our "
+        "history input carries no identity of the closed mandate. The linked-set reading "
+        "covers what is inside one AMEP bundle, and only as far as the signed times order the "
+        "payments.",
         "- What the authors' own verifiers do on our bundles: we did not run third-party code.",
         "",
         "## Excluded from redistribution",
@@ -364,8 +480,8 @@ def unexplained(doc: dict[str, Any]) -> list[str]:
     return [
         f"{r['group']}/{r['id']} ({key})"
         for r in doc["rows"]
-        for key in ("result", "result_with_context")
-        if r[key]["reason"] == reasons.UNEXPLAINED
+        for key in ("result", "result_with_context", "result_linked")
+        if key in r and r[key]["reason"] == reasons.UNEXPLAINED
     ]
 
 

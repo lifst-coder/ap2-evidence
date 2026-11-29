@@ -186,8 +186,13 @@ assertion, and the result is only as good as your records.
 ## I have many transactions
 
 Give several bundles, or a folder. Every `*.json` file in the folder that is an evidence bundle
-(has `bundle_version`) is verified; other JSON files, such as key files, are listed as skipped.
-Add `--recursive` for subfolders. Keys and options given once apply to every bundle.
+(has `bundle_version`) is verified. JSON that is plainly something else, such as a key file or
+a report, is listed as skipped. A JSON object without `bundle_version` that still has a mandate
+or receipt member (a bundle whose `bundle_version` was lost) is a row with verdict `ERROR` and
+makes the exit code 2, so that it cannot drop out of the run unnoticed; leave a file out on
+purpose with `--exclude PATTERN` (for example `--exclude 'old-*.json'`). Add `--recursive` for
+subfolders. Keys and options given once apply to every bundle. An output file (`--out`,
+`--summary-csv`, a report in `--out-dir`) never replaces a bundle or another input of the run.
 
 ```bash
 ap2-evidence verify tests/fixtures/upstream-sdk/card/bundle.json tests/fixtures/upstream-sdk/tamper/K1_amount_over_cap/bundle.json tests/fixtures/upstream-sdk/tamper/K4b_payment_receipt_ref_random/bundle.json tests/fixtures/upstream-sdk/tamper/K7_error_receipt/bundle.json --trusted-keys tests/fixtures/upstream-sdk/card/trusted_keys.json --out-dir reports --summary-csv summary.csv  # exit 1
@@ -211,6 +216,7 @@ VERIFIED    conflicting  pinned     0    14  tests/fixtures/upstream-sdk/tamper/
 
 4 bundle(s): 2 VERIFIED, 2 FAILED, 0 INCOMPLETE, 0 unreadable. Worst: FAILED (exit code 1)
 1 VERIFIED bundle(s) with outcome conflicting: the receipts disagree (both are authentic, one reports success and the other an error); ask the merchant and the payment processor what happened
+4 bundles share an open mandate; add --link-payments to check reuse and cumulative limits across them
 ```
 
 If one report cannot be written, that bundle keeps its verdict, its line says

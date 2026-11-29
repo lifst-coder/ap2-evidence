@@ -617,7 +617,8 @@ def _unknown_receipts_meaning(report: Report) -> str:
     return "no receipt in this bundle can be relied on to say what happened to the payment"
 
 
-def _receipt_steps(report: Report) -> list[str]:
+def receipt_steps(report: Report) -> list[str]:
+    """The next step for receipts that disagree (outcome ``conflicting``); else empty."""
     if report.outcome != "conflicting":
         return []
     if report.receipt_says("payment") == "success":
@@ -892,9 +893,7 @@ def _gaps(report: Report) -> list[str]:
     for n in roots:
         c = report.check(n["id"])
         if c.id == "B02" and c.reason == "missing_artifact":
-            names = [
-                name for m, (name, _p) in ARTIFACT_PARTIES.items() if report.inputs.get(m) is None
-            ]
+            names = [ARTIFACT_PARTIES[m][0] for m in report.missing_artifacts()]
             if names:
                 gaps.append(f"{_and(names)} {'is' if len(names) == 1 else 'are'} missing")
                 continue
@@ -1064,7 +1063,7 @@ def build_conclusion(v: _Verifier, report: Report) -> str:
     finding = _finding(v, report)
     meaning = _meaning(v, report)
     steps = _next_steps(report)
-    extra_steps = _receipt_steps(report)
+    extra_steps = receipt_steps(report)
     if extra_steps:
         steps = extra_steps + [s for s in steps if s not in extra_steps]
     if len(steps) > 1:

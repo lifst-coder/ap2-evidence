@@ -29,6 +29,14 @@ inputs:
     description: "Folder that receives one Markdown report per bundle (batch runs). Upload it with actions/upload-artifact if you want to keep it."
     required: false
     default: "ap2-evidence-reports"
+  link-payments:
+    description: "\"true\" to read the bundles of a batch run together (--link-payments): a payment mandate or checkout used for two payments is FAILED, and budget and use limits are checked against the earlier payments in the run (a lower bound). Needs a folder or several bundles."
+    required: false
+    default: "false"
+  jobs:
+    description: "Number of processes for a batch run (--jobs, 1 to 61). The output is the same as with 1."
+    required: false
+    default: "1"
   python-version:
     description: "Python version used to run the verifier."
     required: false
@@ -60,6 +68,8 @@ runs:
         AP2_FAIL_ON_INCOMPLETE: ${{ inputs.fail-on-incomplete }}
         AP2_RECURSIVE: ${{ inputs.recursive }}
         AP2_REPORT_DIR: ${{ inputs.report-dir }}
+        AP2_LINK_PAYMENTS: ${{ inputs.link-payments }}
+        AP2_JOBS: ${{ inputs.jobs }}
       run: |
         # Inputs arrive through the environment, never interpolated into this script.
         read -r -d '' -a bundles <<< "${AP2_BUNDLES}" || true
@@ -67,6 +77,12 @@ runs:
           echo "::error::the 'bundles' input is empty"
           exit 2
         fi
+        case "${AP2_JOBS}" in
+          ''|*[!0-9]*)
+            echo "::error::the 'jobs' input must be a whole number from 1 to 61"
+            exit 2
+            ;;
+        esac
         args=(verify "${bundles[@]}")
         if [ -n "${AP2_TRUSTED_KEYS}" ]; then args+=(--trusted-keys "${AP2_TRUSTED_KEYS}"); fi
         if [ "${AP2_REQUIRE_PINNED}" = "true" ]; then args+=(--require-pinned); fi
@@ -76,6 +92,10 @@ runs:
           batch=true
           # --force: on a runner that keeps its workspace, reports of an earlier run are replaced.
           args+=(--format md --out-dir "${AP2_REPORT_DIR}" --force)
+          if [ "${AP2_LINK_PAYMENTS}" = "true" ]; then args+=(--link-payments); fi
+          if [ "${AP2_JOBS}" != "1" ]; then args+=(--jobs "${AP2_JOBS}"); fi
+        elif [ "${AP2_LINK_PAYMENTS}" = "true" ] || [ "${AP2_JOBS}" != "1" ]; then
+          echo "::warning::link-payments and jobs apply to a batch run (a folder or several bundles); ignored for one bundle"
         fi
 
         set +e

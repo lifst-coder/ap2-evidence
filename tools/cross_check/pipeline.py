@@ -9,6 +9,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
+import columns
 import convert
 import layout
 import page
@@ -37,12 +38,38 @@ def evaluate(vec: convert.Vector) -> dict[str, Any]:
     if vec.facts:
         row["facts"] = vec.facts
     for mode, key in MODES:
-        res = run.verify(vec.bundle, vec.options(mode == "context"))
+        res = run.verify(vec.bundle, vec.options(mode == "context"), vec.group in LINKED_GROUPS)
         cls = run.classify(vec.expected, res["verdict"])
         res["classification"] = cls
         res["reason"] = reasons.assign(vec.group, vec.vid, mode, cls, res["blocking"])
         row[key] = res
     return row
+
+
+LINKED_GROUPS = {"amep": "AMEP scenario (one AMEP bundle: all chains presented in it)"}
+"""Groups that also get the "linked set" reading, and what one linked folder is."""
+
+
+def scenario(vid: str) -> str:
+    """The AMEP bundle a vector comes from (its id without the ``.pN`` chain suffix)."""
+    return vid.rsplit(".", 1)[0]
+
+
+def add_linked(rows: list[dict[str, Any]], vectors: dict[str, list[convert.Vector]]) -> None:
+    """The third reading: the vectors of one scenario verified as one folder, linked."""
+    by_id = {(r["group"], r["id"]): r for r in rows}
+    for group in LINKED_GROUPS:
+        sets: dict[str, list[convert.Vector]] = {}
+        for v in vectors[group]:
+            sets.setdefault(scenario(v.vid), []).append(v)
+        for vs in sets.values():
+            got = run.verify_linked([(v.vid, v.bundle, v.options(False)) for v in vs], True)
+            for v in vs:
+                res = got[v.vid]
+                cls = run.classify(v.expected, res["verdict"])
+                res["classification"] = cls
+                res["reason"] = reasons.assign(group, v.vid, "linked", cls, res["blocking"])
+                by_id[(group, v.vid)]["result_linked"] = res
 
 
 def summary(rows: list[dict[str, Any]], key: str) -> dict[str, int]:
@@ -112,6 +139,12 @@ def build(src: Path) -> tuple[dict[str, Any], dict[str, list[convert.Vector]]]:
     """The complete results document."""
     vectors, repos = collect(src)
     rows = [evaluate(v) for g in sources.GROUPS for v in vectors[g.key]]
+    add_linked(rows, vectors)
+    for key, repo in sources.REPOS.items():
+        if repo.pinned_files:
+            repos[key]["files_sha256"] = {
+                path: sources.blob_sha256(src / repo.directory / path) for path in repo.pinned_files
+            }
     doc = {
         "format": layout.FORMAT,
         "generated": datetime.date.today().isoformat(),
@@ -217,4 +250,6 @@ def write_all(src: Path) -> dict[str, Any]:
     copy_licences(src)
     layout.dump(layout.RESULTS, doc)
     layout.write_text(layout.PAGE, page.render(doc))
+    for name, render in columns.RENDERERS.items():
+        layout.dump(layout.COLUMNS / f"{name}.json", render(doc))
     return doc

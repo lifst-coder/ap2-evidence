@@ -216,9 +216,20 @@ Output:
   `src/ap2_evidence/schemas/batch-summary.schema.json` (`summary_version` `"1"`; members
   `worst_verdict`, `exit_code`, `counts`, `bundles[]` with `file`, `verdict`, `outcome`, `exit_code`,
   `key_trust`, `pass`/`fail`/`warn`/`skip`, `failing_checks`, `unverified_checks`, `report`,
-  `error`, and `skipped[]`). An unreadable file is a row with verdict `ERROR` and its `error`.
+  `error`, and `skipped[]`). With `--link-payments` the counts of a row (and the FAIL and SKIP
+  columns of the text summary) include the checks across bundles, as `failing_checks` does. An
+  unreadable file, and a JSON object without `bundle_version` that has a mandate or receipt
+  member, is a row with verdict `ERROR` and its `error`; JSON that is plainly not a bundle and
+  files left out with `--exclude` are in `skipped[]`.
+  The summary may also have `linking`, described below. When bundles of a run share an open
+  payment mandate and `--link-payments` was not given, the text summary ends with a hint line
+  ("N bundles share an open mandate; add --link-payments to check reuse and cumulative limits
+  across them") and the JSON has `linking` `{"enabled": false,
+  "bundles_sharing_an_open_mandate": N}`.
 - `--summary-csv FILE`: the same rows as CSV (columns as in the JSON rows; cells that a
-  spreadsheet would treat as a formula are prefixed with `'`).
+  spreadsheet would treat as a formula are prefixed with `'`). With `--link-payments` four
+  columns follow: `verdict_alone`, `open_mandate`, `link_checks` (`LK01:PASS`,
+  `LK02:FAIL:closed_mandate_reused`, ...) and `related_files` (separated by `; `).
 - `--out-dir DIR`: one full report per bundle, in `--format`, named after the bundle's path
   inside the folder (`sub__bundle.report.md`). When several bundles would get the same name
   (for example `K1_amount_over_cap/bundle.json` and `K2_payee_swap/bundle.json` given one by
@@ -251,6 +262,36 @@ FAILS check B01.
 The exit code is the worst over all bundles: 2 if any file is unreadable or any report could
 not be written, else 1 if any is FAILED, else 3 if any is INCOMPLETE, else 0. A single bundle path behaves exactly as without
 batch support.
+
+### Linking the bundles of a run (`--link-payments`)
+
+Off by default for `verify` (on by default for `assess`). With `--link-payments`, each bundle
+is first verified alone, then the bundles are read together: the checks LK01-LK04 find a copy
+of the same payment, a payment mandate or a checkout used for more than one payment, and a
+budget or use limit exceeded by the earlier payments in the run. The rules and what they cannot
+show are in [linking-payments.md](https://github.com/lifst-coder/ap2-evidence/blob/main/docs/linking-payments.md);
+the run is a lower bound of the payments made, so a limit can be shown exceeded but never
+shown respected. The summary then has:
+
+- in the JSON, `linking` with `enabled` (`true`), `open_mandates` (each open payment mandate
+  shared by more than one bundle: its `id`, the SHA-256 base64url of the canonical JSON of its
+  signed payload, which does not depend on the signature or the JWS header, and its `files`),
+  `duplicate_files` (groups of byte-identical files, counted as one payment), `findings` (each
+  distinct FAIL or WARN across bundles: `check`, `status`, `reason` and the `files` involved,
+  one file per payment for LK02 and LK03) and `cumulative_checked` (how many bundles had a
+  budget or use limit checked against the earlier payments in the run);
+- in each JSON row, `link`: `verdict_alone`, `open_mandate`, `checks` (`id`, `status`,
+  `reason` of LK01-LK04) and `related_files`; the row's `verdict` and `exit_code` include the
+  checks across bundles, and `failing_checks` names a failed LK check;
+- in the text summary, after the totals: one line with the number of shared open mandates and
+  of findings across bundles, then a line per group of identical files and per finding, and
+  a line on how many bundles had a cumulative limit checked, with the lower-bound caveat;
+- in each per-bundle report of `--out-dir`, the section and the JSON member `linked` described
+  in [output-formats.md](https://github.com/lifst-coder/ap2-evidence/blob/main/docs/output-formats.md).
+
+`--jobs N` (1 to 61, default 1) verifies the bundles and renders the reports in N processes;
+the output is the same as with one process and in the same order. Linking itself runs in the
+main process.
 
 ## Errors
 

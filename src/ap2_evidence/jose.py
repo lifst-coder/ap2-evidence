@@ -288,6 +288,55 @@ def sign_es256(
     return f"{signing_input}.{b64url_encode(r.to_bytes(32, 'big') + s.to_bytes(32, 'big'))}"
 
 
+def sign_es256_bytes(
+    header_bytes: bytes, payload_bytes: bytes, private_key: ec.EllipticCurvePrivateKey
+) -> str:
+    """Create an ES256 compact JWS over exactly the given header and payload bytes.
+
+    Unlike :func:`sign_es256`, the caller chooses the serialisation, so a canonical
+    payload is signed byte for byte. The signature is raw ``r||s`` (64 bytes). ECDSA is
+    randomised: two calls with the same input give different signatures.
+
+    Raises:
+        JoseError: If the key is not a P-256 private key.
+    """
+    if not isinstance(private_key, ec.EllipticCurvePrivateKey) or not isinstance(
+        private_key.curve, ec.SECP256R1
+    ):
+        raise JoseError("ES256 signing needs an EC P-256 private key")
+    signing_input = f"{b64url_encode(header_bytes)}.{b64url_encode(payload_bytes)}"
+    der = private_key.sign(signing_input.encode("ascii"), ec.ECDSA(hashes.SHA256()))
+    r, s = decode_dss_signature(der)
+    return f"{signing_input}.{b64url_encode(r.to_bytes(32, 'big') + s.to_bytes(32, 'big'))}"
+
+
+def signed_content_id(jws: CompactJws) -> str:
+    """The identity of what a JWS signs: base64url SHA-256 of its payload as canonical JSON.
+
+    Canonical JSON here is ``json.dumps(payload, sort_keys=True, separators=(",", ":"),
+    ensure_ascii=True)``. Neither the signature nor the protected header is part of it, so
+    the value is the same for the same claims however they were signed: a second ECDSA
+    signature (anyone can turn ``(r, s)`` into ``(r, n - s)``), a new signature over the
+    same payload, another header (``kid``, member order, extra members) or another JSON
+    serialisation of the same payload. Only a change of the signed claims changes it, and
+    that needs the signer's key. Whose signature it is, is not part of the value: callers
+    check the signature separately.
+
+    Raises:
+        ValueError: If the payload cannot be written as JSON (it was parsed from JSON, so this
+            does not happen for a token from :func:`parse_compact`).
+    """
+    text = json.dumps(
+        jws.payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False
+    )
+    return b64url_encode(hashlib.sha256(text.encode("ascii")).digest())
+
+
+def payload_bytes(jws: CompactJws) -> bytes:
+    """The decoded payload bytes of a parsed compact JWS (exactly as signed)."""
+    return b64url_decode(jws.payload_b64)
+
+
 def public_jwk(private_key: ec.EllipticCurvePrivateKey, kid: str | None = None) -> dict[str, Any]:
     """Return the public JWK of a P-256 private key (member order as in upstream samples)."""
     numbers = private_key.public_key().public_numbers()

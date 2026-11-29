@@ -283,11 +283,23 @@ checks are SKIP and **not required**, with a note. Constraint checks then do not
   undisclosed also resolves to empty, so in the SDK hiding every acceptable item turns the
   requirement into "anything". The prose says an item matches only if it is in the **revealed**
   `acceptable_items` (`checkout_mandate.md:87-88`).
+- SDK: one such wildcard requirement also switches off the rejection of unknown items for the
+  whole constraint: `has_wildcard = any(req_is_wildcard)` (`max_flow_helper.py:48`), and an item
+  that no requirement lists is rejected only `if not has_wildcard` (`max_flow_helper.py:50-60`).
+- Neither the prose nor the schema defines an empty list. The JSON schema has no `minItems` for
+  `acceptable_items` (`code/sdk/schemas/ap2/open_checkout_mandate.json:106-113`); its
+  description says "One and only one must be present in the Checkout Mandate", which an empty
+  list cannot meet, and the prose evaluation (`checkout_mandate.md:83-89`) does not mention the
+  case.
 
 **Choice (CM35):** FAIL when a checkout unit cannot be assigned (both agree). WARN, not FAIL,
 when assignment works but a requirement is not completely filled (prose-only rule; failing would
 contradict the reference implementation). A **literally empty** `acceptable_items` array is a
-wildcard, as in the SDK, and the detail says so; an array whose entries are all **undisclosed**
+wildcard, as in the SDK, also for the unknown-item rule; because the specification text does not
+define it, CM35 is then a WARN (`empty_acceptable_items`) whose detail says that the empty list
+was read as "any item" following the SDK and that the specification text does not define it
+(like `prose_receipt_form` and `requirement_unfilled`, a warning where the SDK and the prose part
+ways; no fixture or vector has such a list, so no verdict or count changed); an array whose entries are all **undisclosed**
 matches nothing (prose), because otherwise an agent could widen its authority by withholding
 disclosures. The tool can tell the two apart because it counts undisclosed `{"...": digest}`
 placeholders. An empty checkout (no line items) FAILs a line_items constraint

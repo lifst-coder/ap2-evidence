@@ -1,0 +1,7 @@
+# Test fixtures and examples are evidence: their bytes are hashed and signed, so git must
+# never convert their line endings (core.autocrlf or eol settings included). Every file under
+# these folders is covered, whatever its extension (some fixtures have none), and a JWS
+# anywhere in the repository is too.
+tests/fixtures/** -text
+examples/** -text
+*.jws -text

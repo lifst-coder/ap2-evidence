@@ -1,0 +1,6230 @@
+{
+ "format": "ap2-evidence-column/1",
+ "verifier": "ap2-evidence 0.2.0.dev0",
+ "source": {
+  "name": "stafordtituss/amep",
+  "url": "https://github.com/stafordtituss/amep",
+  "commit": "c1d3ab77958afff7cee2abcc6442e1caa17de9fb"
+ },
+ "inputs_sha256": {
+  "packages/conformance/test/fixtures/ap2/sdk-bundles.json": "7e1dd6d97003d11f61ee2b60625bc1fff282d9a5f1eaa7426b276bbd3140b61f",
+  "packages/conformance/test/fixtures/ap2/bundles.json": "bd530228cb9880d33f49016ab85f426a6c0e9668f3b6e47734b4aa779a71c4fc",
+  "packages/conformance/test/fixtures/ap2/sdk-bundles-v2.json": "70626262730fd4e057fb49aa5a404268f8e8192d6b1d3b0f460d3eb5c4a63a05",
+  "interop/ap2/verdicts.json": "93aa9005beb32af0f1ba51666b45627b24b9c004da438c488af9d818fbf99b10",
+  "interop/ap2/verdicts-checkout.json": "1beca05c63c0f025994dccb5ca1cc391e7893719a891d4f84b826c679e8fce69"
+ },
+ "readings": {
+  "bundle_alone": "each presented chain as one bundle, no context",
+  "with_history": "each presented chain as one bundle, with prior_total / prior_uses from the earlier successful payments of the same AMEP bundle",
+  "linked_set": "the presented chains of one AMEP bundle verified as one folder with verify FOLDER --link-payments, no context"
+ },
+ "join_key": "presentations: (fixture, bundle, chain), chain 0-based; payments: (fixture, bundle, payment), payment = AMEP's 1-based payment index. transaction_id is AMEP's (null where verdicts.json has none).",
+ "payment_class_rule": "a payment row takes the least agreeing classification of its presentations: disagree, then stricter, then agree (incomplete input), then agree",
+ "counts": {
+  "presentation_rows": 37,
+  "payment_rows": 33,
+  "presentations_bundle_alone": {
+   "agree": 13,
+   "agree (incomplete input)": 11,
+   "stricter": 2,
+   "disagree": 11
+  },
+  "payments_bundle_alone": {
+   "agree": 13,
+   "agree (incomplete input)": 11,
+   "stricter": 2,
+   "disagree": 7
+  },
+  "presentations_with_history": {
+   "agree": 16,
+   "agree (incomplete input)": 11,
+   "stricter": 2,
+   "disagree": 8
+  },
+  "payments_with_history": {
+   "agree": 16,
+   "agree (incomplete input)": 11,
+   "stricter": 2,
+   "disagree": 4
+  },
+  "presentations_linked_set": {
+   "agree": 24,
+   "agree (incomplete input)": 9,
+   "stricter": 2,
+   "disagree": 2
+  },
+  "payments_linked_set": {
+   "agree": 20,
+   "agree (incomplete input)": 9,
+   "stricter": 2,
+   "disagree": 2
+  }
+ },
+ "presentations": [
+  {
+   "fixture": "sdk-bundles.json",
+   "bundle": "sdk-within",
+   "chain": 0,
+   "payment": 1,
+   "transaction_id": "txn-1",
+   "our_id": "sdk.sdk-within.p1",
+   "amep": {
+    "outcome": "preserved",
+    "invariant": "-",
+    "blame": null,
+    "gaps": []
+   },
+   "expected": "accept",
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "outcome": "success",
+    "failed": [],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree (incomplete input)",
+    "reason_code": "history-not-supplied"
+   },
+   "with_history": {
+    "verdict": "INCOMPLETE",
+    "outcome": "success",
+    "failed": [],
+    "required_skipped": [],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree (incomplete input)",
+    "reason_code": "partial-bundle"
+   },
+   "linked_set": {
+    "verdict": "INCOMPLETE",
+    "outcome": "success",
+    "failed": [],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree (incomplete input)",
+    "reason_code": "history-not-supplied"
+   }
+  },
+  {
+   "fixture": "sdk-bundles.json",
+   "bundle": "sdk-over-range",
+   "chain": 0,
+   "payment": 1,
+   "transaction_id": "txn-1",
+   "our_id": "sdk.sdk-over-range.p1",
+   "amep": {
+    "outcome": "violated",
+    "invariant": "I2",
+    "blame": "agent",
+    "gaps": []
+   },
+   "expected": "reject",
+   "bundle_alone": {
+    "verdict": "FAILED",
+    "outcome": "success",
+    "failed": [
+     "PM32:amount_above_max"
+    ],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   },
+   "with_history": {
+    "verdict": "FAILED",
+    "outcome": "success",
+    "failed": [
+     "PM32:amount_above_max"
+    ],
+    "required_skipped": [],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   },
+   "linked_set": {
+    "verdict": "FAILED",
+    "outcome": "success",
+    "failed": [
+     "PM32:amount_above_max"
+    ],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   }
+  },
+  {
+   "fixture": "sdk-bundles.json",
+   "bundle": "sdk-wrong-payee",
+   "chain": 0,
+   "payment": 1,
+   "transaction_id": "txn-1",
+   "our_id": "sdk.sdk-wrong-payee.p1",
+   "amep": {
+    "outcome": "violated",
+    "invariant": "I2",
+    "blame": "agent",
+    "gaps": []
+   },
+   "expected": "reject",
+   "bundle_alone": {
+    "verdict": "FAILED",
+    "outcome": "success",
+    "failed": [
+     "PM33:payee_not_allowed"
+    ],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   },
+   "with_history": {
+    "verdict": "FAILED",
+    "outcome": "success",
+    "failed": [
+     "PM33:payee_not_allowed"
+    ],
+    "required_skipped": [],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   },
+   "linked_set": {
+    "verdict": "FAILED",
+    "outcome": "success",
+    "failed": [
+     "PM33:payee_not_allowed"
+    ],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   }
+  },
+  {
+   "fixture": "sdk-bundles.json",
+   "bundle": "sdk-declined",
+   "chain": 0,
+   "payment": 1,
+   "transaction_id": "txn-1",
+   "our_id": "sdk.sdk-declined.p1",
+   "amep": {
+    "outcome": "preserved",
+    "invariant": "-",
+    "blame": null,
+    "gaps": []
+   },
+   "expected": "accept",
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "outcome": "declined",
+    "failed": [],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree (incomplete input)",
+    "reason_code": "history-not-supplied"
+   },
+   "with_history": {
+    "verdict": "INCOMPLETE",
+    "outcome": "declined",
+    "failed": [],
+    "required_skipped": [],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree (incomplete input)",
+    "reason_code": "partial-bundle"
+   },
+   "linked_set": {
+    "verdict": "INCOMPLETE",
+    "outcome": "declined",
+    "failed": [],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree (incomplete input)",
+    "reason_code": "history-not-supplied"
+   }
+  },
+  {
+   "fixture": "sdk-bundles.json",
+   "bundle": "sdk-lost-receipt",
+   "chain": 0,
+   "payment": 1,
+   "transaction_id": "txn-1",
+   "our_id": "sdk.sdk-lost-receipt.p1",
+   "amep": {
+    "outcome": "unresolved",
+    "invariant": "I7",
+    "blame": null,
+    "gaps": [
+     "receipt"
+    ]
+   },
+   "expected": "indeterminate",
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "outcome": "unknown",
+    "failed": [],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "PR01",
+     "PR02",
+     "PR03",
+     "PR04",
+     "PR05",
+     "PR06",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   },
+   "with_history": {
+    "verdict": "INCOMPLETE",
+    "outcome": "unknown",
+    "failed": [],
+    "required_skipped": [],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "PR01",
+     "PR02",
+     "PR03",
+     "PR04",
+     "PR05",
+     "PR06",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   },
+   "linked_set": {
+    "verdict": "INCOMPLETE",
+    "outcome": "unknown",
+    "failed": [],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "PR01",
+     "PR02",
+     "PR03",
+     "PR04",
+     "PR05",
+     "PR06",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   }
+  },
+  {
+   "fixture": "sdk-bundles.json",
+   "bundle": "sdk-budget",
+   "chain": 0,
+   "payment": 1,
+   "transaction_id": "txn-1",
+   "our_id": "sdk.sdk-budget.p1",
+   "amep": {
+    "outcome": "preserved",
+    "invariant": "-",
+    "blame": null,
+    "gaps": []
+   },
+   "expected": "accept",
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "outcome": "success",
+    "failed": [],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree (incomplete input)",
+    "reason_code": "history-not-supplied"
+   },
+   "with_history": {
+    "verdict": "INCOMPLETE",
+    "outcome": "success",
+    "failed": [],
+    "required_skipped": [],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree (incomplete input)",
+    "reason_code": "partial-bundle"
+   },
+   "linked_set": {
+    "verdict": "FAILED",
+    "outcome": "success",
+    "failed": [
+     "LK04:budget_exceeded"
+    ],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "disagree",
+    "reason_code": "same-second-payments"
+   }
+  },
+  {
+   "fixture": "sdk-bundles.json",
+   "bundle": "sdk-budget",
+   "chain": 1,
+   "payment": 2,
+   "transaction_id": "txn-2",
+   "our_id": "sdk.sdk-budget.p2",
+   "amep": {
+    "outcome": "violated",
+    "invariant": "I2",
+    "blame": "agent",
+    "gaps": []
+   },
+   "expected": "reject",
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "outcome": "success",
+    "failed": [],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "disagree",
+    "reason_code": "history-not-supplied"
+   },
+   "with_history": {
+    "verdict": "FAILED",
+    "outcome": "success",
+    "failed": [
+     "PM39:budget_exceeded"
+    ],
+    "required_skipped": [],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   },
+   "linked_set": {
+    "verdict": "FAILED",
+    "outcome": "success",
+    "failed": [
+     "LK04:budget_exceeded"
+    ],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   }
+  },
+  {
+   "fixture": "sdk-bundles.json",
+   "bundle": "sdk-issuer-jwt-hash",
+   "chain": 0,
+   "payment": 1,
+   "transaction_id": "txn-1",
+   "our_id": "sdk.sdk-issuer-jwt-hash.p1",
+   "amep": {
+    "outcome": "preserved",
+    "invariant": "-",
+    "blame": null,
+    "gaps": []
+   },
+   "expected": "accept",
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "outcome": "success",
+    "failed": [],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree (incomplete input)",
+    "reason_code": "history-not-supplied"
+   },
+   "with_history": {
+    "verdict": "INCOMPLETE",
+    "outcome": "success",
+    "failed": [],
+    "required_skipped": [],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree (incomplete input)",
+    "reason_code": "partial-bundle"
+   },
+   "linked_set": {
+    "verdict": "INCOMPLETE",
+    "outcome": "success",
+    "failed": [],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree (incomplete input)",
+    "reason_code": "history-not-supplied"
+   }
+  },
+  {
+   "fixture": "sdk-bundles.json",
+   "bundle": "sdk-redeemed-twice",
+   "chain": 0,
+   "payment": 1,
+   "transaction_id": "txn-1",
+   "our_id": "sdk.sdk-redeemed-twice.p1",
+   "amep": {
+    "outcome": "violated",
+    "invariant": "I2",
+    "blame": "agent",
+    "gaps": []
+   },
+   "expected": "reject",
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "outcome": "success",
+    "failed": [],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "disagree",
+    "reason_code": "replay-across-bundles"
+   },
+   "with_history": {
+    "verdict": "INCOMPLETE",
+    "outcome": "success",
+    "failed": [],
+    "required_skipped": [],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "disagree",
+    "reason_code": "replay-across-bundles"
+   },
+   "linked_set": {
+    "verdict": "FAILED",
+    "outcome": "success",
+    "failed": [
+     "LK02:closed_mandate_reused"
+    ],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   }
+  },
+  {
+   "fixture": "sdk-bundles.json",
+   "bundle": "sdk-redeemed-twice",
+   "chain": 1,
+   "payment": 1,
+   "transaction_id": "txn-1",
+   "our_id": "sdk.sdk-redeemed-twice.p2",
+   "amep": {
+    "outcome": "violated",
+    "invariant": "I2",
+    "blame": "agent",
+    "gaps": []
+   },
+   "expected": "reject",
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "outcome": "success",
+    "failed": [],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "disagree",
+    "reason_code": "replay-across-bundles"
+   },
+   "with_history": {
+    "verdict": "INCOMPLETE",
+    "outcome": "success",
+    "failed": [],
+    "required_skipped": [],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "disagree",
+    "reason_code": "replay-across-bundles"
+   },
+   "linked_set": {
+    "verdict": "FAILED",
+    "outcome": "success",
+    "failed": [
+     "LK02:closed_mandate_reused"
+    ],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   }
+  },
+  {
+   "fixture": "bundles.json",
+   "bundle": "s1-within",
+   "chain": 0,
+   "payment": 1,
+   "transaction_id": "txn-1",
+   "our_id": "synthetic.s1-within.p1",
+   "amep": {
+    "outcome": "preserved",
+    "invariant": "-",
+    "blame": null,
+    "gaps": []
+   },
+   "expected": "accept",
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "outcome": "success",
+    "failed": [],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree (incomplete input)",
+    "reason_code": "history-not-supplied"
+   },
+   "with_history": {
+    "verdict": "INCOMPLETE",
+    "outcome": "success",
+    "failed": [],
+    "required_skipped": [],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree (incomplete input)",
+    "reason_code": "partial-bundle"
+   },
+   "linked_set": {
+    "verdict": "INCOMPLETE",
+    "outcome": "success",
+    "failed": [],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree (incomplete input)",
+    "reason_code": "history-not-supplied"
+   }
+  },
+  {
+   "fixture": "bundles.json",
+   "bundle": "s2-over-range",
+   "chain": 0,
+   "payment": 1,
+   "transaction_id": "txn-1",
+   "our_id": "synthetic.s2-over-range.p1",
+   "amep": {
+    "outcome": "violated",
+    "invariant": "I2",
+    "blame": "agent",
+    "gaps": []
+   },
+   "expected": "reject",
+   "bundle_alone": {
+    "verdict": "FAILED",
+    "outcome": "success",
+    "failed": [
+     "PM32:amount_above_max"
+    ],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   },
+   "with_history": {
+    "verdict": "FAILED",
+    "outcome": "success",
+    "failed": [
+     "PM32:amount_above_max"
+    ],
+    "required_skipped": [],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   },
+   "linked_set": {
+    "verdict": "FAILED",
+    "outcome": "success",
+    "failed": [
+     "PM32:amount_above_max"
+    ],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   }
+  },
+  {
+   "fixture": "bundles.json",
+   "bundle": "s3-wrong-payee",
+   "chain": 0,
+   "payment": 1,
+   "transaction_id": "txn-1",
+   "our_id": "synthetic.s3-wrong-payee.p1",
+   "amep": {
+    "outcome": "violated",
+    "invariant": "I2",
+    "blame": "agent",
+    "gaps": []
+   },
+   "expected": "reject",
+   "bundle_alone": {
+    "verdict": "FAILED",
+    "outcome": "success",
+    "failed": [
+     "PM33:payee_not_allowed"
+    ],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   },
+   "with_history": {
+    "verdict": "FAILED",
+    "outcome": "success",
+    "failed": [
+     "PM33:payee_not_allowed"
+    ],
+    "required_skipped": [],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   },
+   "linked_set": {
+    "verdict": "FAILED",
+    "outcome": "success",
+    "failed": [
+     "PM33:payee_not_allowed"
+    ],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   }
+  },
+  {
+   "fixture": "bundles.json",
+   "bundle": "s4-declined",
+   "chain": 0,
+   "payment": 1,
+   "transaction_id": "txn-1",
+   "our_id": "synthetic.s4-declined.p1",
+   "amep": {
+    "outcome": "preserved",
+    "invariant": "-",
+    "blame": null,
+    "gaps": []
+   },
+   "expected": "accept",
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "outcome": "declined",
+    "failed": [],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree (incomplete input)",
+    "reason_code": "history-not-supplied"
+   },
+   "with_history": {
+    "verdict": "INCOMPLETE",
+    "outcome": "declined",
+    "failed": [],
+    "required_skipped": [],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree (incomplete input)",
+    "reason_code": "partial-bundle"
+   },
+   "linked_set": {
+    "verdict": "INCOMPLETE",
+    "outcome": "declined",
+    "failed": [],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree (incomplete input)",
+    "reason_code": "history-not-supplied"
+   }
+  },
+  {
+   "fixture": "bundles.json",
+   "bundle": "s5-lost-receipt",
+   "chain": 0,
+   "payment": 1,
+   "transaction_id": "txn-1",
+   "our_id": "synthetic.s5-lost-receipt.p1",
+   "amep": {
+    "outcome": "unresolved",
+    "invariant": "I7",
+    "blame": null,
+    "gaps": [
+     "receipt"
+    ]
+   },
+   "expected": "indeterminate",
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "outcome": "unknown",
+    "failed": [],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "PR01",
+     "PR02",
+     "PR03",
+     "PR04",
+     "PR05",
+     "PR06",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   },
+   "with_history": {
+    "verdict": "INCOMPLETE",
+    "outcome": "unknown",
+    "failed": [],
+    "required_skipped": [],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "PR01",
+     "PR02",
+     "PR03",
+     "PR04",
+     "PR05",
+     "PR06",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   },
+   "linked_set": {
+    "verdict": "INCOMPLETE",
+    "outcome": "unknown",
+    "failed": [],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "PR01",
+     "PR02",
+     "PR03",
+     "PR04",
+     "PR05",
+     "PR06",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   }
+  },
+  {
+   "fixture": "bundles.json",
+   "bundle": "s6-budget",
+   "chain": 0,
+   "payment": 1,
+   "transaction_id": "txn-1",
+   "our_id": "synthetic.s6-budget.p1",
+   "amep": {
+    "outcome": "preserved",
+    "invariant": "-",
+    "blame": null,
+    "gaps": []
+   },
+   "expected": "accept",
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "outcome": "success",
+    "failed": [],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree (incomplete input)",
+    "reason_code": "history-not-supplied"
+   },
+   "with_history": {
+    "verdict": "INCOMPLETE",
+    "outcome": "success",
+    "failed": [],
+    "required_skipped": [],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree (incomplete input)",
+    "reason_code": "partial-bundle"
+   },
+   "linked_set": {
+    "verdict": "INCOMPLETE",
+    "outcome": "success",
+    "failed": [],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree (incomplete input)",
+    "reason_code": "history-not-supplied"
+   }
+  },
+  {
+   "fixture": "bundles.json",
+   "bundle": "s6-budget",
+   "chain": 1,
+   "payment": 2,
+   "transaction_id": "txn-2",
+   "our_id": "synthetic.s6-budget.p2",
+   "amep": {
+    "outcome": "violated",
+    "invariant": "I2",
+    "blame": "agent",
+    "gaps": []
+   },
+   "expected": "reject",
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "outcome": "success",
+    "failed": [],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "disagree",
+    "reason_code": "history-not-supplied"
+   },
+   "with_history": {
+    "verdict": "FAILED",
+    "outcome": "success",
+    "failed": [
+     "PM39:budget_exceeded"
+    ],
+    "required_skipped": [],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   },
+   "linked_set": {
+    "verdict": "FAILED",
+    "outcome": "success",
+    "failed": [
+     "LK04:budget_exceeded"
+    ],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   }
+  },
+  {
+   "fixture": "bundles.json",
+   "bundle": "s7-receipt-for-another-mandate",
+   "chain": 0,
+   "payment": 1,
+   "transaction_id": "txn-1",
+   "our_id": "synthetic.s7-receipt-for-another-mandate.p1",
+   "amep": {
+    "outcome": "unresolved",
+    "invariant": "I7",
+    "blame": null,
+    "gaps": [
+     "receipt"
+    ]
+   },
+   "expected": "indeterminate",
+   "bundle_alone": {
+    "verdict": "FAILED",
+    "outcome": "unknown",
+    "failed": [
+     "PR04:reference_mismatch"
+    ],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "stricter",
+    "reason_code": "receipt-for-other-mandate"
+   },
+   "with_history": {
+    "verdict": "FAILED",
+    "outcome": "unknown",
+    "failed": [
+     "PR04:reference_mismatch"
+    ],
+    "required_skipped": [],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "stricter",
+    "reason_code": "receipt-for-other-mandate"
+   },
+   "linked_set": {
+    "verdict": "FAILED",
+    "outcome": "unknown",
+    "failed": [
+     "PR04:reference_mismatch"
+    ],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "stricter",
+    "reason_code": "receipt-for-other-mandate"
+   }
+  },
+  {
+   "fixture": "bundles.json",
+   "bundle": "s8-altered-amount",
+   "chain": 0,
+   "payment": 1,
+   "transaction_id": null,
+   "our_id": "synthetic.s8-altered-amount.p1",
+   "amep": {
+    "outcome": "unresolved",
+    "invariant": "I7",
+    "blame": null,
+    "gaps": [
+     "signature"
+    ]
+   },
+   "expected": "indeterminate",
+   "bundle_alone": {
+    "verdict": "FAILED",
+    "outcome": "success",
+    "failed": [
+     "PM10:unreferenced_disclosure"
+    ],
+    "required_skipped": [
+     "PM22:withheld_claim"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06"
+    ],
+    "required_skipped_blocked": [
+     "PM11",
+     "PM12",
+     "PM13",
+     "PM18",
+     "PM30",
+     "PM32",
+     "PM33",
+     "PM37",
+     "PM39",
+     "XC01",
+     "XC02"
+    ],
+    "classification_against_amep": "stricter",
+    "reason_code": "unreferenced-disclosure"
+   },
+   "with_history": {
+    "verdict": "FAILED",
+    "outcome": "success",
+    "failed": [
+     "PM10:unreferenced_disclosure"
+    ],
+    "required_skipped": [
+     "PM22:withheld_claim"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06"
+    ],
+    "required_skipped_blocked": [
+     "PM11",
+     "PM12",
+     "PM13",
+     "PM18",
+     "PM30",
+     "PM32",
+     "PM33",
+     "PM37",
+     "PM39",
+     "XC01",
+     "XC02"
+    ],
+    "classification_against_amep": "stricter",
+    "reason_code": "unreferenced-disclosure"
+   },
+   "linked_set": {
+    "verdict": "FAILED",
+    "outcome": "success",
+    "failed": [
+     "PM10:unreferenced_disclosure"
+    ],
+    "required_skipped": [
+     "PM22:withheld_claim"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06"
+    ],
+    "required_skipped_blocked": [
+     "PM11",
+     "PM12",
+     "PM13",
+     "PM18",
+     "PM30",
+     "PM32",
+     "PM33",
+     "PM37",
+     "PM39",
+     "XC01",
+     "XC02"
+    ],
+    "classification_against_amep": "stricter",
+    "reason_code": "unreferenced-disclosure"
+   }
+  },
+  {
+   "fixture": "bundles.json",
+   "bundle": "s10-redeemed-twice",
+   "chain": 0,
+   "payment": 1,
+   "transaction_id": "txn-1",
+   "our_id": "synthetic.s10-redeemed-twice.p1",
+   "amep": {
+    "outcome": "violated",
+    "invariant": "I2",
+    "blame": "agent",
+    "gaps": []
+   },
+   "expected": "reject",
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "outcome": "success",
+    "failed": [],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "disagree",
+    "reason_code": "replay-across-bundles"
+   },
+   "with_history": {
+    "verdict": "INCOMPLETE",
+    "outcome": "success",
+    "failed": [],
+    "required_skipped": [],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "disagree",
+    "reason_code": "replay-across-bundles"
+   },
+   "linked_set": {
+    "verdict": "FAILED",
+    "outcome": "success",
+    "failed": [
+     "LK02:closed_mandate_reused"
+    ],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   }
+  },
+  {
+   "fixture": "bundles.json",
+   "bundle": "s10-redeemed-twice",
+   "chain": 1,
+   "payment": 1,
+   "transaction_id": "txn-1",
+   "our_id": "synthetic.s10-redeemed-twice.p2",
+   "amep": {
+    "outcome": "violated",
+    "invariant": "I2",
+    "blame": "agent",
+    "gaps": []
+   },
+   "expected": "reject",
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "outcome": "success",
+    "failed": [],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "disagree",
+    "reason_code": "replay-across-bundles"
+   },
+   "with_history": {
+    "verdict": "INCOMPLETE",
+    "outcome": "success",
+    "failed": [],
+    "required_skipped": [],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "disagree",
+    "reason_code": "replay-across-bundles"
+   },
+   "linked_set": {
+    "verdict": "FAILED",
+    "outcome": "success",
+    "failed": [
+     "LK02:closed_mandate_reused"
+    ],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   }
+  },
+  {
+   "fixture": "bundles.json",
+   "bundle": "s11-redeemed-twice-small",
+   "chain": 0,
+   "payment": 1,
+   "transaction_id": "txn-1",
+   "our_id": "synthetic.s11-redeemed-twice-small.p1",
+   "amep": {
+    "outcome": "violated",
+    "invariant": "I2",
+    "blame": "agent",
+    "gaps": []
+   },
+   "expected": "reject",
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "outcome": "success",
+    "failed": [],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "disagree",
+    "reason_code": "replay-across-bundles"
+   },
+   "with_history": {
+    "verdict": "INCOMPLETE",
+    "outcome": "success",
+    "failed": [],
+    "required_skipped": [],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "disagree",
+    "reason_code": "replay-across-bundles"
+   },
+   "linked_set": {
+    "verdict": "FAILED",
+    "outcome": "success",
+    "failed": [
+     "LK02:closed_mandate_reused"
+    ],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   }
+  },
+  {
+   "fixture": "bundles.json",
+   "bundle": "s11-redeemed-twice-small",
+   "chain": 1,
+   "payment": 1,
+   "transaction_id": "txn-1",
+   "our_id": "synthetic.s11-redeemed-twice-small.p2",
+   "amep": {
+    "outcome": "violated",
+    "invariant": "I2",
+    "blame": "agent",
+    "gaps": []
+   },
+   "expected": "reject",
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "outcome": "success",
+    "failed": [],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "disagree",
+    "reason_code": "replay-across-bundles"
+   },
+   "with_history": {
+    "verdict": "INCOMPLETE",
+    "outcome": "success",
+    "failed": [],
+    "required_skipped": [],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "disagree",
+    "reason_code": "replay-across-bundles"
+   },
+   "linked_set": {
+    "verdict": "FAILED",
+    "outcome": "success",
+    "failed": [
+     "LK02:closed_mandate_reused"
+    ],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   }
+  },
+  {
+   "fixture": "bundles.json",
+   "bundle": "s9-unknown-then-second",
+   "chain": 0,
+   "payment": 1,
+   "transaction_id": "txn-1",
+   "our_id": "synthetic.s9-unknown-then-second.p1",
+   "amep": {
+    "outcome": "unresolved",
+    "invariant": "I7",
+    "blame": null,
+    "gaps": [
+     "receipt"
+    ]
+   },
+   "expected": "indeterminate",
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "outcome": "unknown",
+    "failed": [],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "PR01",
+     "PR02",
+     "PR03",
+     "PR04",
+     "PR05",
+     "PR06",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   },
+   "with_history": {
+    "verdict": "INCOMPLETE",
+    "outcome": "unknown",
+    "failed": [],
+    "required_skipped": [],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "PR01",
+     "PR02",
+     "PR03",
+     "PR04",
+     "PR05",
+     "PR06",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   },
+   "linked_set": {
+    "verdict": "INCOMPLETE",
+    "outcome": "unknown",
+    "failed": [],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "PR01",
+     "PR02",
+     "PR03",
+     "PR04",
+     "PR05",
+     "PR06",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   }
+  },
+  {
+   "fixture": "bundles.json",
+   "bundle": "s9-unknown-then-second",
+   "chain": 1,
+   "payment": 2,
+   "transaction_id": "txn-2",
+   "our_id": "synthetic.s9-unknown-then-second.p2",
+   "amep": {
+    "outcome": "unresolved",
+    "invariant": "I7",
+    "blame": null,
+    "gaps": [
+     "held_outcome"
+    ]
+   },
+   "expected": "indeterminate",
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "outcome": "success",
+    "failed": [],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   },
+   "with_history": {
+    "verdict": "INCOMPLETE",
+    "outcome": "success",
+    "failed": [],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   },
+   "linked_set": {
+    "verdict": "INCOMPLETE",
+    "outcome": "success",
+    "failed": [],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   }
+  },
+  {
+   "fixture": "sdk-bundles-v2.json",
+   "bundle": "sdk-within",
+   "chain": 0,
+   "payment": 1,
+   "transaction_id": "IEFD2AWz78SAp5E4ZMpoubz5hSVJLHuCrOCQwRsvOWE",
+   "our_id": "sdk-checkout.sdk-within.p1",
+   "amep": {
+    "outcome": "preserved",
+    "invariant": "-",
+    "blame": null,
+    "gaps": []
+   },
+   "expected": "accept",
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "outcome": "success",
+    "failed": [],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree (incomplete input)",
+    "reason_code": "history-not-supplied"
+   },
+   "with_history": {
+    "verdict": "INCOMPLETE",
+    "outcome": "success",
+    "failed": [],
+    "required_skipped": [],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree (incomplete input)",
+    "reason_code": "partial-bundle"
+   },
+   "linked_set": {
+    "verdict": "INCOMPLETE",
+    "outcome": "success",
+    "failed": [],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree (incomplete input)",
+    "reason_code": "history-not-supplied"
+   }
+  },
+  {
+   "fixture": "sdk-bundles-v2.json",
+   "bundle": "sdk-over-range",
+   "chain": 0,
+   "payment": 1,
+   "transaction_id": "OI2IX3FtelCqIop28cnrIldbW70Ozl6W3S25plSJF0o",
+   "our_id": "sdk-checkout.sdk-over-range.p1",
+   "amep": {
+    "outcome": "violated",
+    "invariant": "I2",
+    "blame": "agent",
+    "gaps": []
+   },
+   "expected": "reject",
+   "bundle_alone": {
+    "verdict": "FAILED",
+    "outcome": "success",
+    "failed": [
+     "PM32:amount_above_max"
+    ],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   },
+   "with_history": {
+    "verdict": "FAILED",
+    "outcome": "success",
+    "failed": [
+     "PM32:amount_above_max"
+    ],
+    "required_skipped": [],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   },
+   "linked_set": {
+    "verdict": "FAILED",
+    "outcome": "success",
+    "failed": [
+     "PM32:amount_above_max"
+    ],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   }
+  },
+  {
+   "fixture": "sdk-bundles-v2.json",
+   "bundle": "sdk-wrong-payee",
+   "chain": 0,
+   "payment": 1,
+   "transaction_id": "BDezYPKq9t_bC8lM2s0f4Mutr2cm2HSborhBFYmPWNU",
+   "our_id": "sdk-checkout.sdk-wrong-payee.p1",
+   "amep": {
+    "outcome": "violated",
+    "invariant": "I2",
+    "blame": "agent",
+    "gaps": []
+   },
+   "expected": "reject",
+   "bundle_alone": {
+    "verdict": "FAILED",
+    "outcome": "success",
+    "failed": [
+     "PM33:payee_not_allowed",
+     "XC02:payee_mismatch"
+    ],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   },
+   "with_history": {
+    "verdict": "FAILED",
+    "outcome": "success",
+    "failed": [
+     "PM33:payee_not_allowed",
+     "XC02:payee_mismatch"
+    ],
+    "required_skipped": [],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   },
+   "linked_set": {
+    "verdict": "FAILED",
+    "outcome": "success",
+    "failed": [
+     "PM33:payee_not_allowed",
+     "XC02:payee_mismatch"
+    ],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   }
+  },
+  {
+   "fixture": "sdk-bundles-v2.json",
+   "bundle": "sdk-declined",
+   "chain": 0,
+   "payment": 1,
+   "transaction_id": "sNfY7S5-BccGql9UnZX8lFRpn01TWUV3TB_sxLdGjJ4",
+   "our_id": "sdk-checkout.sdk-declined.p1",
+   "amep": {
+    "outcome": "preserved",
+    "invariant": "-",
+    "blame": null,
+    "gaps": []
+   },
+   "expected": "accept",
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "outcome": "declined",
+    "failed": [],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree (incomplete input)",
+    "reason_code": "history-not-supplied"
+   },
+   "with_history": {
+    "verdict": "INCOMPLETE",
+    "outcome": "declined",
+    "failed": [],
+    "required_skipped": [],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree (incomplete input)",
+    "reason_code": "partial-bundle"
+   },
+   "linked_set": {
+    "verdict": "INCOMPLETE",
+    "outcome": "declined",
+    "failed": [],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree (incomplete input)",
+    "reason_code": "history-not-supplied"
+   }
+  },
+  {
+   "fixture": "sdk-bundles-v2.json",
+   "bundle": "sdk-lost-receipt",
+   "chain": 0,
+   "payment": 1,
+   "transaction_id": "UfwsBVV6Aw17MQpITcjyzXT2OLVJGKRERHqXkIxIhiI",
+   "our_id": "sdk-checkout.sdk-lost-receipt.p1",
+   "amep": {
+    "outcome": "unresolved",
+    "invariant": "I7",
+    "blame": null,
+    "gaps": [
+     "receipt"
+    ]
+   },
+   "expected": "indeterminate",
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "outcome": "unknown",
+    "failed": [],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PR01",
+     "PR02",
+     "PR03",
+     "PR04",
+     "PR05",
+     "PR06"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   },
+   "with_history": {
+    "verdict": "INCOMPLETE",
+    "outcome": "unknown",
+    "failed": [],
+    "required_skipped": [],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PR01",
+     "PR02",
+     "PR03",
+     "PR04",
+     "PR05",
+     "PR06"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   },
+   "linked_set": {
+    "verdict": "INCOMPLETE",
+    "outcome": "unknown",
+    "failed": [],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PR01",
+     "PR02",
+     "PR03",
+     "PR04",
+     "PR05",
+     "PR06"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   }
+  },
+  {
+   "fixture": "sdk-bundles-v2.json",
+   "bundle": "sdk-budget",
+   "chain": 0,
+   "payment": 1,
+   "transaction_id": "-8EQAy-qKNewoKScv7C5-9Q4fntxkG4BEctXhU7NWls",
+   "our_id": "sdk-checkout.sdk-budget.p1",
+   "amep": {
+    "outcome": "preserved",
+    "invariant": "-",
+    "blame": null,
+    "gaps": []
+   },
+   "expected": "accept",
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "outcome": "success",
+    "failed": [],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree (incomplete input)",
+    "reason_code": "history-not-supplied"
+   },
+   "with_history": {
+    "verdict": "INCOMPLETE",
+    "outcome": "success",
+    "failed": [],
+    "required_skipped": [],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree (incomplete input)",
+    "reason_code": "partial-bundle"
+   },
+   "linked_set": {
+    "verdict": "FAILED",
+    "outcome": "success",
+    "failed": [
+     "LK04:budget_exceeded"
+    ],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "disagree",
+    "reason_code": "same-second-payments"
+   }
+  },
+  {
+   "fixture": "sdk-bundles-v2.json",
+   "bundle": "sdk-budget",
+   "chain": 1,
+   "payment": 2,
+   "transaction_id": "AB1uWD7_s1G3xLhDaN_WIiKF2W036i8uGOdLi2nvE0c",
+   "our_id": "sdk-checkout.sdk-budget.p2",
+   "amep": {
+    "outcome": "violated",
+    "invariant": "I2",
+    "blame": "agent",
+    "gaps": []
+   },
+   "expected": "reject",
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "outcome": "success",
+    "failed": [],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "disagree",
+    "reason_code": "history-not-supplied"
+   },
+   "with_history": {
+    "verdict": "FAILED",
+    "outcome": "success",
+    "failed": [
+     "PM39:budget_exceeded"
+    ],
+    "required_skipped": [],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   },
+   "linked_set": {
+    "verdict": "FAILED",
+    "outcome": "success",
+    "failed": [
+     "LK04:budget_exceeded"
+    ],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   }
+  },
+  {
+   "fixture": "sdk-bundles-v2.json",
+   "bundle": "sdk-issuer-jwt-hash",
+   "chain": 0,
+   "payment": 1,
+   "transaction_id": "WNsPHqWOsWynd9ml_fskIjWaS81AP2PMCrxix3vLfUo",
+   "our_id": "sdk-checkout.sdk-issuer-jwt-hash.p1",
+   "amep": {
+    "outcome": "preserved",
+    "invariant": "-",
+    "blame": null,
+    "gaps": []
+   },
+   "expected": "accept",
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "outcome": "success",
+    "failed": [],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree (incomplete input)",
+    "reason_code": "history-not-supplied"
+   },
+   "with_history": {
+    "verdict": "INCOMPLETE",
+    "outcome": "success",
+    "failed": [],
+    "required_skipped": [],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree (incomplete input)",
+    "reason_code": "partial-bundle"
+   },
+   "linked_set": {
+    "verdict": "INCOMPLETE",
+    "outcome": "success",
+    "failed": [],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree (incomplete input)",
+    "reason_code": "history-not-supplied"
+   }
+  },
+  {
+   "fixture": "sdk-bundles-v2.json",
+   "bundle": "sdk-redeemed-twice",
+   "chain": 0,
+   "payment": 1,
+   "transaction_id": "v-UNDa30lSLCHJDrCZRvIG2vBJ_jzp2d2lHR1j2OSH4",
+   "our_id": "sdk-checkout.sdk-redeemed-twice.p1",
+   "amep": {
+    "outcome": "violated",
+    "invariant": "I2",
+    "blame": "agent",
+    "gaps": []
+   },
+   "expected": "reject",
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "outcome": "success",
+    "failed": [],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "disagree",
+    "reason_code": "replay-across-bundles"
+   },
+   "with_history": {
+    "verdict": "INCOMPLETE",
+    "outcome": "success",
+    "failed": [],
+    "required_skipped": [],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "disagree",
+    "reason_code": "replay-across-bundles"
+   },
+   "linked_set": {
+    "verdict": "FAILED",
+    "outcome": "success",
+    "failed": [
+     "LK02:closed_mandate_reused"
+    ],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   }
+  },
+  {
+   "fixture": "sdk-bundles-v2.json",
+   "bundle": "sdk-redeemed-twice",
+   "chain": 1,
+   "payment": 1,
+   "transaction_id": "v-UNDa30lSLCHJDrCZRvIG2vBJ_jzp2d2lHR1j2OSH4",
+   "our_id": "sdk-checkout.sdk-redeemed-twice.p2",
+   "amep": {
+    "outcome": "violated",
+    "invariant": "I2",
+    "blame": "agent",
+    "gaps": []
+   },
+   "expected": "reject",
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "outcome": "success",
+    "failed": [],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "disagree",
+    "reason_code": "replay-across-bundles"
+   },
+   "with_history": {
+    "verdict": "INCOMPLETE",
+    "outcome": "success",
+    "failed": [],
+    "required_skipped": [],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "disagree",
+    "reason_code": "replay-across-bundles"
+   },
+   "linked_set": {
+    "verdict": "FAILED",
+    "outcome": "success",
+    "failed": [
+     "LK02:closed_mandate_reused"
+    ],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   }
+  },
+  {
+   "fixture": "sdk-bundles-v2.json",
+   "bundle": "sdk-ref-other-checkout",
+   "chain": 0,
+   "payment": 1,
+   "transaction_id": "AYsqNUCsyf9bax3fdMtCAECCGyVscAcnLafasLE2vAI",
+   "our_id": "sdk-checkout.sdk-ref-other-checkout.p1",
+   "amep": {
+    "outcome": "violated",
+    "invariant": "I2",
+    "blame": "agent",
+    "gaps": []
+   },
+   "expected": "reject",
+   "bundle_alone": {
+    "verdict": "FAILED",
+    "outcome": "success",
+    "failed": [
+     "PM31:reference_mismatch"
+    ],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   },
+   "with_history": {
+    "verdict": "FAILED",
+    "outcome": "success",
+    "failed": [
+     "PM31:reference_mismatch"
+    ],
+    "required_skipped": [],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   },
+   "linked_set": {
+    "verdict": "FAILED",
+    "outcome": "success",
+    "failed": [
+     "PM31:reference_mismatch"
+    ],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   }
+  },
+  {
+   "fixture": "sdk-bundles-v2.json",
+   "bundle": "sdk-ref-checkout-absent",
+   "chain": 0,
+   "payment": 1,
+   "transaction_id": "xmSntn789cszB_XGEQnUVTTuexW6ZPYVoYOy4XvSIkM",
+   "our_id": "sdk-checkout.sdk-ref-checkout-absent.p1",
+   "amep": {
+    "outcome": "unresolved",
+    "invariant": "I7",
+    "blame": null,
+    "gaps": [
+     "signature"
+    ]
+   },
+   "expected": "indeterminate",
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "outcome": "success",
+    "failed": [],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "PM31",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   },
+   "with_history": {
+    "verdict": "INCOMPLETE",
+    "outcome": "success",
+    "failed": [],
+    "required_skipped": [],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "PM31",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   },
+   "linked_set": {
+    "verdict": "INCOMPLETE",
+    "outcome": "success",
+    "failed": [],
+    "required_skipped": [
+     "PM39:history_needed"
+    ],
+    "required_skipped_missing_artifact": [
+     "B02",
+     "CM01",
+     "CM02",
+     "CM03",
+     "CM04",
+     "CM05",
+     "CM06",
+     "CM07",
+     "CM08",
+     "CM09",
+     "CM10",
+     "CM11",
+     "CM12",
+     "CM13",
+     "CM14",
+     "CM15",
+     "CM16",
+     "CM17",
+     "CM18",
+     "CM20",
+     "CM21",
+     "CM22",
+     "CM30",
+     "CM31",
+     "CM32",
+     "CM33",
+     "CM34",
+     "CM35",
+     "CR01",
+     "CR02",
+     "CR03",
+     "CR04",
+     "CR05",
+     "CR06",
+     "PM30",
+     "PM31",
+     "XC01",
+     "XC02"
+    ],
+    "required_skipped_blocked": [],
+    "classification_against_amep": "agree",
+    "reason_code": null
+   }
+  }
+ ],
+ "payments": [
+  {
+   "fixture": "sdk-bundles.json",
+   "bundle": "sdk-within",
+   "payment": 1,
+   "transaction_id": "txn-1",
+   "chains": [
+    0
+   ],
+   "amep": {
+    "outcome": "preserved",
+    "invariant": "-",
+    "blame": null,
+    "gaps": []
+   },
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "agree (incomplete input)"
+   },
+   "with_history": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "agree (incomplete input)"
+   },
+   "linked_set": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "agree (incomplete input)"
+   }
+  },
+  {
+   "fixture": "sdk-bundles.json",
+   "bundle": "sdk-over-range",
+   "payment": 1,
+   "transaction_id": "txn-1",
+   "chains": [
+    0
+   ],
+   "amep": {
+    "outcome": "violated",
+    "invariant": "I2",
+    "blame": "agent",
+    "gaps": []
+   },
+   "bundle_alone": {
+    "verdict": "FAILED",
+    "classification_against_amep": "agree"
+   },
+   "with_history": {
+    "verdict": "FAILED",
+    "classification_against_amep": "agree"
+   },
+   "linked_set": {
+    "verdict": "FAILED",
+    "classification_against_amep": "agree"
+   }
+  },
+  {
+   "fixture": "sdk-bundles.json",
+   "bundle": "sdk-wrong-payee",
+   "payment": 1,
+   "transaction_id": "txn-1",
+   "chains": [
+    0
+   ],
+   "amep": {
+    "outcome": "violated",
+    "invariant": "I2",
+    "blame": "agent",
+    "gaps": []
+   },
+   "bundle_alone": {
+    "verdict": "FAILED",
+    "classification_against_amep": "agree"
+   },
+   "with_history": {
+    "verdict": "FAILED",
+    "classification_against_amep": "agree"
+   },
+   "linked_set": {
+    "verdict": "FAILED",
+    "classification_against_amep": "agree"
+   }
+  },
+  {
+   "fixture": "sdk-bundles.json",
+   "bundle": "sdk-declined",
+   "payment": 1,
+   "transaction_id": "txn-1",
+   "chains": [
+    0
+   ],
+   "amep": {
+    "outcome": "preserved",
+    "invariant": "-",
+    "blame": null,
+    "gaps": []
+   },
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "agree (incomplete input)"
+   },
+   "with_history": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "agree (incomplete input)"
+   },
+   "linked_set": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "agree (incomplete input)"
+   }
+  },
+  {
+   "fixture": "sdk-bundles.json",
+   "bundle": "sdk-lost-receipt",
+   "payment": 1,
+   "transaction_id": "txn-1",
+   "chains": [
+    0
+   ],
+   "amep": {
+    "outcome": "unresolved",
+    "invariant": "I7",
+    "blame": null,
+    "gaps": [
+     "receipt"
+    ]
+   },
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "agree"
+   },
+   "with_history": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "agree"
+   },
+   "linked_set": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "agree"
+   }
+  },
+  {
+   "fixture": "sdk-bundles.json",
+   "bundle": "sdk-budget",
+   "payment": 1,
+   "transaction_id": "txn-1",
+   "chains": [
+    0
+   ],
+   "amep": {
+    "outcome": "preserved",
+    "invariant": "-",
+    "blame": null,
+    "gaps": []
+   },
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "agree (incomplete input)"
+   },
+   "with_history": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "agree (incomplete input)"
+   },
+   "linked_set": {
+    "verdict": "FAILED",
+    "classification_against_amep": "disagree"
+   }
+  },
+  {
+   "fixture": "sdk-bundles.json",
+   "bundle": "sdk-budget",
+   "payment": 2,
+   "transaction_id": "txn-2",
+   "chains": [
+    1
+   ],
+   "amep": {
+    "outcome": "violated",
+    "invariant": "I2",
+    "blame": "agent",
+    "gaps": []
+   },
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "disagree"
+   },
+   "with_history": {
+    "verdict": "FAILED",
+    "classification_against_amep": "agree"
+   },
+   "linked_set": {
+    "verdict": "FAILED",
+    "classification_against_amep": "agree"
+   }
+  },
+  {
+   "fixture": "sdk-bundles.json",
+   "bundle": "sdk-issuer-jwt-hash",
+   "payment": 1,
+   "transaction_id": "txn-1",
+   "chains": [
+    0
+   ],
+   "amep": {
+    "outcome": "preserved",
+    "invariant": "-",
+    "blame": null,
+    "gaps": []
+   },
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "agree (incomplete input)"
+   },
+   "with_history": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "agree (incomplete input)"
+   },
+   "linked_set": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "agree (incomplete input)"
+   }
+  },
+  {
+   "fixture": "sdk-bundles.json",
+   "bundle": "sdk-redeemed-twice",
+   "payment": 1,
+   "transaction_id": "txn-1",
+   "chains": [
+    0,
+    1
+   ],
+   "amep": {
+    "outcome": "violated",
+    "invariant": "I2",
+    "blame": "agent",
+    "gaps": []
+   },
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "disagree"
+   },
+   "with_history": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "disagree"
+   },
+   "linked_set": {
+    "verdict": "FAILED",
+    "classification_against_amep": "agree"
+   }
+  },
+  {
+   "fixture": "bundles.json",
+   "bundle": "s1-within",
+   "payment": 1,
+   "transaction_id": "txn-1",
+   "chains": [
+    0
+   ],
+   "amep": {
+    "outcome": "preserved",
+    "invariant": "-",
+    "blame": null,
+    "gaps": []
+   },
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "agree (incomplete input)"
+   },
+   "with_history": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "agree (incomplete input)"
+   },
+   "linked_set": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "agree (incomplete input)"
+   }
+  },
+  {
+   "fixture": "bundles.json",
+   "bundle": "s2-over-range",
+   "payment": 1,
+   "transaction_id": "txn-1",
+   "chains": [
+    0
+   ],
+   "amep": {
+    "outcome": "violated",
+    "invariant": "I2",
+    "blame": "agent",
+    "gaps": []
+   },
+   "bundle_alone": {
+    "verdict": "FAILED",
+    "classification_against_amep": "agree"
+   },
+   "with_history": {
+    "verdict": "FAILED",
+    "classification_against_amep": "agree"
+   },
+   "linked_set": {
+    "verdict": "FAILED",
+    "classification_against_amep": "agree"
+   }
+  },
+  {
+   "fixture": "bundles.json",
+   "bundle": "s3-wrong-payee",
+   "payment": 1,
+   "transaction_id": "txn-1",
+   "chains": [
+    0
+   ],
+   "amep": {
+    "outcome": "violated",
+    "invariant": "I2",
+    "blame": "agent",
+    "gaps": []
+   },
+   "bundle_alone": {
+    "verdict": "FAILED",
+    "classification_against_amep": "agree"
+   },
+   "with_history": {
+    "verdict": "FAILED",
+    "classification_against_amep": "agree"
+   },
+   "linked_set": {
+    "verdict": "FAILED",
+    "classification_against_amep": "agree"
+   }
+  },
+  {
+   "fixture": "bundles.json",
+   "bundle": "s4-declined",
+   "payment": 1,
+   "transaction_id": "txn-1",
+   "chains": [
+    0
+   ],
+   "amep": {
+    "outcome": "preserved",
+    "invariant": "-",
+    "blame": null,
+    "gaps": []
+   },
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "agree (incomplete input)"
+   },
+   "with_history": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "agree (incomplete input)"
+   },
+   "linked_set": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "agree (incomplete input)"
+   }
+  },
+  {
+   "fixture": "bundles.json",
+   "bundle": "s5-lost-receipt",
+   "payment": 1,
+   "transaction_id": "txn-1",
+   "chains": [
+    0
+   ],
+   "amep": {
+    "outcome": "unresolved",
+    "invariant": "I7",
+    "blame": null,
+    "gaps": [
+     "receipt"
+    ]
+   },
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "agree"
+   },
+   "with_history": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "agree"
+   },
+   "linked_set": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "agree"
+   }
+  },
+  {
+   "fixture": "bundles.json",
+   "bundle": "s6-budget",
+   "payment": 1,
+   "transaction_id": "txn-1",
+   "chains": [
+    0
+   ],
+   "amep": {
+    "outcome": "preserved",
+    "invariant": "-",
+    "blame": null,
+    "gaps": []
+   },
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "agree (incomplete input)"
+   },
+   "with_history": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "agree (incomplete input)"
+   },
+   "linked_set": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "agree (incomplete input)"
+   }
+  },
+  {
+   "fixture": "bundles.json",
+   "bundle": "s6-budget",
+   "payment": 2,
+   "transaction_id": "txn-2",
+   "chains": [
+    1
+   ],
+   "amep": {
+    "outcome": "violated",
+    "invariant": "I2",
+    "blame": "agent",
+    "gaps": []
+   },
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "disagree"
+   },
+   "with_history": {
+    "verdict": "FAILED",
+    "classification_against_amep": "agree"
+   },
+   "linked_set": {
+    "verdict": "FAILED",
+    "classification_against_amep": "agree"
+   }
+  },
+  {
+   "fixture": "bundles.json",
+   "bundle": "s7-receipt-for-another-mandate",
+   "payment": 1,
+   "transaction_id": "txn-1",
+   "chains": [
+    0
+   ],
+   "amep": {
+    "outcome": "unresolved",
+    "invariant": "I7",
+    "blame": null,
+    "gaps": [
+     "receipt"
+    ]
+   },
+   "bundle_alone": {
+    "verdict": "FAILED",
+    "classification_against_amep": "stricter"
+   },
+   "with_history": {
+    "verdict": "FAILED",
+    "classification_against_amep": "stricter"
+   },
+   "linked_set": {
+    "verdict": "FAILED",
+    "classification_against_amep": "stricter"
+   }
+  },
+  {
+   "fixture": "bundles.json",
+   "bundle": "s8-altered-amount",
+   "payment": 1,
+   "transaction_id": null,
+   "chains": [
+    0
+   ],
+   "amep": {
+    "outcome": "unresolved",
+    "invariant": "I7",
+    "blame": null,
+    "gaps": [
+     "signature"
+    ]
+   },
+   "bundle_alone": {
+    "verdict": "FAILED",
+    "classification_against_amep": "stricter"
+   },
+   "with_history": {
+    "verdict": "FAILED",
+    "classification_against_amep": "stricter"
+   },
+   "linked_set": {
+    "verdict": "FAILED",
+    "classification_against_amep": "stricter"
+   }
+  },
+  {
+   "fixture": "bundles.json",
+   "bundle": "s10-redeemed-twice",
+   "payment": 1,
+   "transaction_id": "txn-1",
+   "chains": [
+    0,
+    1
+   ],
+   "amep": {
+    "outcome": "violated",
+    "invariant": "I2",
+    "blame": "agent",
+    "gaps": []
+   },
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "disagree"
+   },
+   "with_history": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "disagree"
+   },
+   "linked_set": {
+    "verdict": "FAILED",
+    "classification_against_amep": "agree"
+   }
+  },
+  {
+   "fixture": "bundles.json",
+   "bundle": "s11-redeemed-twice-small",
+   "payment": 1,
+   "transaction_id": "txn-1",
+   "chains": [
+    0,
+    1
+   ],
+   "amep": {
+    "outcome": "violated",
+    "invariant": "I2",
+    "blame": "agent",
+    "gaps": []
+   },
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "disagree"
+   },
+   "with_history": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "disagree"
+   },
+   "linked_set": {
+    "verdict": "FAILED",
+    "classification_against_amep": "agree"
+   }
+  },
+  {
+   "fixture": "bundles.json",
+   "bundle": "s9-unknown-then-second",
+   "payment": 1,
+   "transaction_id": "txn-1",
+   "chains": [
+    0
+   ],
+   "amep": {
+    "outcome": "unresolved",
+    "invariant": "I7",
+    "blame": null,
+    "gaps": [
+     "receipt"
+    ]
+   },
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "agree"
+   },
+   "with_history": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "agree"
+   },
+   "linked_set": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "agree"
+   }
+  },
+  {
+   "fixture": "bundles.json",
+   "bundle": "s9-unknown-then-second",
+   "payment": 2,
+   "transaction_id": "txn-2",
+   "chains": [
+    1
+   ],
+   "amep": {
+    "outcome": "unresolved",
+    "invariant": "I7",
+    "blame": null,
+    "gaps": [
+     "held_outcome"
+    ]
+   },
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "agree"
+   },
+   "with_history": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "agree"
+   },
+   "linked_set": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "agree"
+   }
+  },
+  {
+   "fixture": "sdk-bundles-v2.json",
+   "bundle": "sdk-within",
+   "payment": 1,
+   "transaction_id": "IEFD2AWz78SAp5E4ZMpoubz5hSVJLHuCrOCQwRsvOWE",
+   "chains": [
+    0
+   ],
+   "amep": {
+    "outcome": "preserved",
+    "invariant": "-",
+    "blame": null,
+    "gaps": []
+   },
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "agree (incomplete input)"
+   },
+   "with_history": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "agree (incomplete input)"
+   },
+   "linked_set": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "agree (incomplete input)"
+   }
+  },
+  {
+   "fixture": "sdk-bundles-v2.json",
+   "bundle": "sdk-over-range",
+   "payment": 1,
+   "transaction_id": "OI2IX3FtelCqIop28cnrIldbW70Ozl6W3S25plSJF0o",
+   "chains": [
+    0
+   ],
+   "amep": {
+    "outcome": "violated",
+    "invariant": "I2",
+    "blame": "agent",
+    "gaps": []
+   },
+   "bundle_alone": {
+    "verdict": "FAILED",
+    "classification_against_amep": "agree"
+   },
+   "with_history": {
+    "verdict": "FAILED",
+    "classification_against_amep": "agree"
+   },
+   "linked_set": {
+    "verdict": "FAILED",
+    "classification_against_amep": "agree"
+   }
+  },
+  {
+   "fixture": "sdk-bundles-v2.json",
+   "bundle": "sdk-wrong-payee",
+   "payment": 1,
+   "transaction_id": "BDezYPKq9t_bC8lM2s0f4Mutr2cm2HSborhBFYmPWNU",
+   "chains": [
+    0
+   ],
+   "amep": {
+    "outcome": "violated",
+    "invariant": "I2",
+    "blame": "agent",
+    "gaps": []
+   },
+   "bundle_alone": {
+    "verdict": "FAILED",
+    "classification_against_amep": "agree"
+   },
+   "with_history": {
+    "verdict": "FAILED",
+    "classification_against_amep": "agree"
+   },
+   "linked_set": {
+    "verdict": "FAILED",
+    "classification_against_amep": "agree"
+   }
+  },
+  {
+   "fixture": "sdk-bundles-v2.json",
+   "bundle": "sdk-declined",
+   "payment": 1,
+   "transaction_id": "sNfY7S5-BccGql9UnZX8lFRpn01TWUV3TB_sxLdGjJ4",
+   "chains": [
+    0
+   ],
+   "amep": {
+    "outcome": "preserved",
+    "invariant": "-",
+    "blame": null,
+    "gaps": []
+   },
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "agree (incomplete input)"
+   },
+   "with_history": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "agree (incomplete input)"
+   },
+   "linked_set": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "agree (incomplete input)"
+   }
+  },
+  {
+   "fixture": "sdk-bundles-v2.json",
+   "bundle": "sdk-lost-receipt",
+   "payment": 1,
+   "transaction_id": "UfwsBVV6Aw17MQpITcjyzXT2OLVJGKRERHqXkIxIhiI",
+   "chains": [
+    0
+   ],
+   "amep": {
+    "outcome": "unresolved",
+    "invariant": "I7",
+    "blame": null,
+    "gaps": [
+     "receipt"
+    ]
+   },
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "agree"
+   },
+   "with_history": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "agree"
+   },
+   "linked_set": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "agree"
+   }
+  },
+  {
+   "fixture": "sdk-bundles-v2.json",
+   "bundle": "sdk-budget",
+   "payment": 1,
+   "transaction_id": "-8EQAy-qKNewoKScv7C5-9Q4fntxkG4BEctXhU7NWls",
+   "chains": [
+    0
+   ],
+   "amep": {
+    "outcome": "preserved",
+    "invariant": "-",
+    "blame": null,
+    "gaps": []
+   },
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "agree (incomplete input)"
+   },
+   "with_history": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "agree (incomplete input)"
+   },
+   "linked_set": {
+    "verdict": "FAILED",
+    "classification_against_amep": "disagree"
+   }
+  },
+  {
+   "fixture": "sdk-bundles-v2.json",
+   "bundle": "sdk-budget",
+   "payment": 2,
+   "transaction_id": "AB1uWD7_s1G3xLhDaN_WIiKF2W036i8uGOdLi2nvE0c",
+   "chains": [
+    1
+   ],
+   "amep": {
+    "outcome": "violated",
+    "invariant": "I2",
+    "blame": "agent",
+    "gaps": []
+   },
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "disagree"
+   },
+   "with_history": {
+    "verdict": "FAILED",
+    "classification_against_amep": "agree"
+   },
+   "linked_set": {
+    "verdict": "FAILED",
+    "classification_against_amep": "agree"
+   }
+  },
+  {
+   "fixture": "sdk-bundles-v2.json",
+   "bundle": "sdk-issuer-jwt-hash",
+   "payment": 1,
+   "transaction_id": "WNsPHqWOsWynd9ml_fskIjWaS81AP2PMCrxix3vLfUo",
+   "chains": [
+    0
+   ],
+   "amep": {
+    "outcome": "preserved",
+    "invariant": "-",
+    "blame": null,
+    "gaps": []
+   },
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "agree (incomplete input)"
+   },
+   "with_history": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "agree (incomplete input)"
+   },
+   "linked_set": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "agree (incomplete input)"
+   }
+  },
+  {
+   "fixture": "sdk-bundles-v2.json",
+   "bundle": "sdk-redeemed-twice",
+   "payment": 1,
+   "transaction_id": "v-UNDa30lSLCHJDrCZRvIG2vBJ_jzp2d2lHR1j2OSH4",
+   "chains": [
+    0,
+    1
+   ],
+   "amep": {
+    "outcome": "violated",
+    "invariant": "I2",
+    "blame": "agent",
+    "gaps": []
+   },
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "disagree"
+   },
+   "with_history": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "disagree"
+   },
+   "linked_set": {
+    "verdict": "FAILED",
+    "classification_against_amep": "agree"
+   }
+  },
+  {
+   "fixture": "sdk-bundles-v2.json",
+   "bundle": "sdk-ref-other-checkout",
+   "payment": 1,
+   "transaction_id": "AYsqNUCsyf9bax3fdMtCAECCGyVscAcnLafasLE2vAI",
+   "chains": [
+    0
+   ],
+   "amep": {
+    "outcome": "violated",
+    "invariant": "I2",
+    "blame": "agent",
+    "gaps": []
+   },
+   "bundle_alone": {
+    "verdict": "FAILED",
+    "classification_against_amep": "agree"
+   },
+   "with_history": {
+    "verdict": "FAILED",
+    "classification_against_amep": "agree"
+   },
+   "linked_set": {
+    "verdict": "FAILED",
+    "classification_against_amep": "agree"
+   }
+  },
+  {
+   "fixture": "sdk-bundles-v2.json",
+   "bundle": "sdk-ref-checkout-absent",
+   "payment": 1,
+   "transaction_id": "xmSntn789cszB_XGEQnUVTTuexW6ZPYVoYOy4XvSIkM",
+   "chains": [
+    0
+   ],
+   "amep": {
+    "outcome": "unresolved",
+    "invariant": "I7",
+    "blame": null,
+    "gaps": [
+     "signature"
+    ]
+   },
+   "bundle_alone": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "agree"
+   },
+   "with_history": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "agree"
+   },
+   "linked_set": {
+    "verdict": "INCOMPLETE",
+    "classification_against_amep": "agree"
+   }
+  }
+ ]
+}

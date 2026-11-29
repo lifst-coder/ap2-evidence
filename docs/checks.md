@@ -18,14 +18,14 @@ Every non-PASS result also carries a machine-readable `reason` code (listed in d
 | --- | --- | --- | --- | --- | --- | --- |
 | B01 | Bundle readable | yes | FAIL | The input is a JSON object with bundle_version 'ap2-evidence/1' and members of the expected types. Unknown members are ignored with a warning. | Confirms that the input is an evidence bundle this tool can read; without this, nothing can be checked. | docs/bundle-format.md (this tool) |
 | B02 | All four artifacts present | yes | FAIL | checkout_mandate, payment_mandate, checkout_receipt and payment_receipt are present. | Confirms that all four documents of the dispute chain are present; each missing one leaves a link of the chain unproven. | docs/ap2/specification.md "Dispute Evidence" |
-| B03 | Supplied keys are valid | yes | FAIL | Every key under keys.* (and --trusted-keys) is a P-256 public JWK; roles are mandate_issuer, merchant, payment_processor. | Confirms that the supplied keys are well-formed public keys; a malformed or private key signals a careless or manipulated bundle. | code/sdk/schemas/ap2/types/jwk.json |
+| B03 | Supplied keys are valid | yes | FAIL | Every key under keys.* (and --trusted-keys) is a P-256 public JWK; roles are mandate_issuer, merchant, payment_processor. | Confirms that the supplied keys are well-formed public keys; a malformed or private key means the bundle was assembled wrongly or changed afterwards. | code/sdk/schemas/ap2/types/jwk.json |
 
 ## Checkout mandate chain
 
 | ID | Check | Required | Worst | What it checks | What this check is for | Spec reference |
 | --- | --- | --- | --- | --- | --- | --- |
 | CM01 | Checkout mandate chain parses | yes | FAIL | The token splits into '~~'-joined SD-JWT segments; each segment is a compact JWS with canonical base64url, JSON-object header and payload (no duplicate keys) and well-formed disclosures. | Confirms that the token can be read at all. Without this, nothing else can be checked; a token that does not parse is often a truncated or hand-edited copy. | code/sdk/python/ap2/sdk/README.md (chain serialization); RFC 9901 section 4 |
-| CM02 | Root token algorithm is ES256 | yes | FAIL | The 'alg' header of the root (issuer-signed) token is ES256. 'none', HMAC (HS*) and EdDSA are rejected; this version verifies ES256 / P-256 only. | Confirms that the signature algorithm is fixed. Without this, an attacker who can choose the algorithm could make a forged token 'verify'. | code/sdk/schemas/ap2/types/jwk.json (alg ES256); docs/ap2/specification.md "Payment Mandate" (no deterministic signatures) |
+| CM02 | Root token algorithm is ES256 | yes | FAIL | The 'alg' header of the root (issuer-signed) token is ES256. 'none', HMAC (HS*) and EdDSA are rejected; this tool verifies ES256 / P-256 only. | Confirms that the signature algorithm is fixed. Without this, an attacker who can choose the algorithm could make a forged token 'verify'. | code/sdk/schemas/ap2/types/jwk.json (alg ES256); docs/ap2/specification.md "Payment Mandate" (no deterministic signatures) |
 | CM03 | Root token signature (mandate issuer) | yes | FAIL | The root token's signature verifies under a key of role 'mandate_issuer' (the user's credential or the trusted agent provider), matched by 'kid' when present. | Confirms that the mandate comes from the user or their agent provider. Without this, the open mandate's limits and agent key could have been written by anyone. | docs/ap2/specification.md "Modes"; docs/ap2/agent_authorization.md "Verification and Processing Rules" |
 | CM04 | Root token disclosures resolve | yes | FAIL | Every disclosure of the root segment is referenced exactly once by a digest in the signed payload (directly or recursively), no digest repeats, _sd_alg is sha-256/384/512, and delegate_payload resolves to one mandate object. | Confirms that every disclosed part of the open mandate was issued with it. Without this, a part could have been swapped or added later, e.g. to show a different allowed merchant. | RFC 9901 section 7.1; code/sdk/python/ap2/sdk/sdjwt/chain.py (delegate_payload) |
 | CM05 | Open mandate type (vct) | yes | FAIL | The root mandate object's vct is exactly 'mandate.checkout.open.1' (two-segment chain). | Confirms that the open mandate is the type it is presented as. The type (vct) selects the schema and the meaning of its limits; implementations MUST match the exact string including the version suffix. | docs/ap2/specification.md "Mandate Versioning"; docs/ap2/checkout_mandate.md "Type" |
@@ -58,7 +58,7 @@ Every non-PASS result also carries a machine-readable `reason` code (listed in d
 | ID | Check | Required | Worst | What it checks | What this check is for | Spec reference |
 | --- | --- | --- | --- | --- | --- | --- |
 | PM01 | Payment mandate chain parses | yes | FAIL | The token splits into '~~'-joined SD-JWT segments; each segment is a compact JWS with canonical base64url, JSON-object header and payload (no duplicate keys) and well-formed disclosures. | Confirms that the token can be read at all. Without this, nothing else can be checked; a token that does not parse is often a truncated or hand-edited copy. | code/sdk/python/ap2/sdk/README.md (chain serialization); RFC 9901 section 4 |
-| PM02 | Root token algorithm is ES256 | yes | FAIL | The 'alg' header of the root (issuer-signed) token is ES256. 'none', HMAC (HS*) and EdDSA are rejected; this version verifies ES256 / P-256 only. | Confirms that the signature algorithm is fixed. Without this, an attacker who can choose the algorithm could make a forged token 'verify'. | code/sdk/schemas/ap2/types/jwk.json (alg ES256); docs/ap2/specification.md "Payment Mandate" (no deterministic signatures) |
+| PM02 | Root token algorithm is ES256 | yes | FAIL | The 'alg' header of the root (issuer-signed) token is ES256. 'none', HMAC (HS*) and EdDSA are rejected; this tool verifies ES256 / P-256 only. | Confirms that the signature algorithm is fixed. Without this, an attacker who can choose the algorithm could make a forged token 'verify'. | code/sdk/schemas/ap2/types/jwk.json (alg ES256); docs/ap2/specification.md "Payment Mandate" (no deterministic signatures) |
 | PM03 | Root token signature (mandate issuer) | yes | FAIL | The root token's signature verifies under a key of role 'mandate_issuer' (the user's credential or the trusted agent provider), matched by 'kid' when present. | Confirms that the mandate comes from the user or their agent provider. Without this, the open mandate's limits and agent key could have been written by anyone. | docs/ap2/specification.md "Modes"; docs/ap2/agent_authorization.md "Verification and Processing Rules" |
 | PM04 | Root token disclosures resolve | yes | FAIL | Every disclosure of the root segment is referenced exactly once by a digest in the signed payload (directly or recursively), no digest repeats, _sd_alg is sha-256/384/512, and delegate_payload resolves to one mandate object. | Confirms that every disclosed part of the open mandate was issued with it. Without this, a part could have been swapped or added later, e.g. to show a different allowed merchant. | RFC 9901 section 7.1; code/sdk/python/ap2/sdk/sdjwt/chain.py (delegate_payload) |
 | PM05 | Open mandate type (vct) | yes | FAIL | The root mandate object's vct is exactly 'mandate.payment.open.1' (two-segment chain). | Confirms that the open mandate is the type it is presented as. The type (vct) selects the schema and the meaning of its limits; implementations MUST match the exact string including the version suffix. | docs/ap2/specification.md "Mandate Versioning"; docs/ap2/payment_mandate.md "Type" |
@@ -128,6 +128,19 @@ Every non-PASS result also carries a machine-readable `reason` code (listed in d
 | PR06 | Payment receipt not earlier than the mandate | yes | FAIL | The receipt's iat is not earlier than the closed mandate's iat minus the clock skew. | Confirms that the receipt was issued after the mandate it answers; a receipt issued before the mandate existed cannot be a response to it. | this tool's design (chronology is not defined upstream) |
 | PR07 | Payment receipt issuer plausible | no | WARN | Advisory: iss equals (or has the same host as) the payment mandate's pisp.domain_name. A warning only: iss is self-declared, so it does not decide whether the receipt counts for the report's outcome (that rests on the signature, required fields, reference and time checks). | Flags a receipt from an unexpected issuer, which deserves a closer look at who signed it. | code/sdk/schemas/ap2/payment_receipt.json (iss) |
 
+## Across bundles (verify FOLDER --link-payments, and assess)
+
+These checks are not part of the checks above and not in a report of one bundle. They run only in a batch run with `--link-payments`, which reads the bundles of the run as one set (docs/linking-payments.md), and each report then shows them in a separate section. They are never required: a SKIP changes nothing, a FAIL makes the bundle FAILED.
+
+4 checks.
+
+| ID | Check | Required | Worst | What it checks | What this check is for | Spec reference |
+| --- | --- | --- | --- | --- | --- | --- |
+| LK01 | Same payment in other files | no | WARN | Whether another file of the batch run holds this payment's evidence: the same file byte for byte, the same four artifacts (compared by their signed contents, so another signature over the same contents is the same artifact) with other bundle members, or the same closed payment mandate with the same payment receipt, a receipt for the same payment id or without one, or none; or a receipt for the same payment id under another closed mandate for the same checkout and amount (a retry). Such files count as one payment. Also WARN when receipts with one payment id contradict each other (a different checkout or amount, or another outcome), and when the bundle could not be identified at all. | Flags evidence stored twice, so that it is not taken for a second payment and is counted once in the spending history. | docs/linking-payments.md (this tool's design) |
+| LK02 | Closed payment mandate used for one payment only | no | FAIL | The closed payment mandate (identified by its signed contents, not by its signature) appears in no other bundle with a different payment. FAIL when the payment processor signed receipts that count, report success and carry different payment ids for it; WARN when it appears with another receipt that does not show a second completed payment (a receipt without a payment id never does). | Confirms that one payment authorisation was not used for two payments. Each bundle of such a pair is consistent in itself; only the two together show the second use. | docs/ap2/specification.md "Payment Mandate"; docs/linking-payments.md (this tool's design) |
+| LK03 | Checkout paid only once | no | FAIL | No other bundle holds a different closed payment mandate for the same checkout: the same merchant-signed checkout contents, the same checkout id under the same merchant key, or (when the checkout JWT is not disclosed) the same transaction_id. FAIL when two of them have payment receipts that count and report success for different payments, for each bundle that holds one of those payments; WARN otherwise. | Confirms that one checkout was not paid twice under two separate payment authorisations. | code/sdk/schemas/ap2/payment_mandate.json (transaction_id); docs/linking-payments.md (this tool's design) |
+| LK04 | Cumulative budget / recurrence with the payments in this folder | no | FAIL | PM39's rule, evaluated with the earlier payments in the folder under the same open payment mandate as history (instead of --prior-total / --prior-uses). A payment counts when its mandate signatures and fields verified (PM03, PM08, PM09, PM13) and its payment receipt counts and reports success; a declined payment spends nothing. The folder history is a lower bound: FAIL is shown, PASS is not, and PM39 stays a required SKIP. WARN instead of PASS when the receipts do not say how many payments some of the files involved show (count_uncertain). | Finds a budget or use limit that the payments in the folder exceed together, which no single bundle can show. | docs/ap2/payment_mandate.md "Budget", "Agent Recurrence"; docs/linking-payments.md (this tool's design) |
+
 ## Reason codes in plain words
 
 Reports put the plain sentence before the technical detail of a non-PASS result and build the 'What to do next' list from the next steps. In the wording, `{doc}` is the document the check is about, `{party}` who can supply or explain it, `{signer}` whose signature the check verifies and `{kind}` is checkout or payment. A code without a next step needs no action.
@@ -138,7 +151,7 @@ Reports put the plain sentence before the technical detail of a non-PASS result 
 | `missing_artifact` | {doc} is not in the bundle. | Ask {party} for {doc}. |
 | `not_applicable` | This check does not apply to this input. | - |
 | `no_key` | The {signer}'s signature could not be checked because no public key of the {signer} was supplied. | Get the {signer}'s public key directly from the {signer} (not from the bundle) and check again with {keyopt} FILE (or --trusted-keys FILE). |
-| `x5c_unsupported` | The {signer}'s signature relies on a certificate chain (x5c), which this version cannot check. | Get the {signer}'s public key itself from a source you trust and re-run with --trusted-keys. |
+| `x5c_unsupported` | The {signer}'s signature relies on a certificate chain (x5c), which this tool does not check. | Get the {signer}'s public key itself from a source you trust and re-run with --trusted-keys. |
 | `internal_error` | This check could not be evaluated on this input. | Check {doc} by hand and report the problem to the ap2-evidence maintainers (with test data only). |
 | `unspecified` | This check did not pass. | - |
 | `parse_error` | {doc} cannot be read: it is damaged, truncated or not in the expected format. | Ask {party} for a complete, unmodified copy of {doc}. |
@@ -191,8 +204,10 @@ Reports put the plain sentence before the technical detail of a non-PASS result 
 | `merchant_not_allowed` | The merchant is not one of the merchants the user allowed. | Ask the agent provider why its agent approved this although the user's mandate does not allow it. |
 | `payee_not_allowed` | The payee is not one of the payees the user allowed. | Ask the agent provider why its agent approved this although the user's mandate does not allow it. |
 | `item_not_acceptable` | The checkout contains an item the user did not allow. | Ask the agent provider why its agent approved this although the user's mandate does not allow it. |
+| `item_not_revealed` | The checkout contains an item that is not among the allowed items shown in this bundle; some allowed items are not shown, and the item may be one of them, so the bundle cannot show that it was allowed. | Ask the agent provider for the open checkout mandate with all of its disclosures as issued, and check again. |
 | `quantity_exceeded` | The checkout contains more of an item than the user allowed. | Ask the agent provider why its agent approved this although the user's mandate does not allow it. |
 | `requirement_unfilled` | The checkout does not contain an item the user's mandate requires. | Ask the agent provider why its agent approved this although the user's mandate does not allow it. |
+| `empty_acceptable_items` | A line-item requirement of the user's mandate has an empty list of acceptable items. This tool reads it as 'any item', as the upstream AP2 SDK does, so no item in the checkout is rejected under this constraint; the AP2 specification text does not say what an empty list means. | Ask the mandate issuer whether the user meant to allow any item. |
 | `too_many_lines` | The checkout has more lines than this tool evaluates. | Check the items by hand. |
 | `amount_above_max` | The payment is larger than the maximum the user allowed. | Ask the agent provider why its agent approved a payment above the user's limit. |
 | `amount_below_min` | The payment is smaller than the minimum the user set. | Ask the agent provider why its agent approved this although the user's mandate does not allow it. |
@@ -275,6 +290,25 @@ Overrides for specific checks:
 | PR05 | `declined` | The Payment Receipt says the payment was declined; on its own it shows that no money moved. | Treat the payment as not made unless the payment processor confirms a later successful attempt. |
 | CR05 | `declined` | The Checkout Receipt says the merchant declined or failed the order. | Ask the merchant whether the order was declined and whether any payment for it was refunded. |
 | PM39 | `budget_exceeded` | Together with the amount you said was already spent under this mandate, this payment exceeds the user's budget. | Confirm the earlier spend with the mandate issuer's or payment processor's records; if it is right, ask the agent provider why its agent approved a payment that takes the total over the user's budget. |
+| LK01 | `duplicate_file` | Another file in this folder is an exact copy of this bundle; both are counted as one payment. | Keep one complete copy of each payment's evidence (both mandates and both receipts); the copies change no verdict. |
+| LK01 | `duplicate_evidence` | Another file in this folder holds the same mandates and receipts (the same signed contents, possibly with other signatures); both are counted as one payment. | Keep one complete copy of each payment's evidence (both mandates and both receipts); the copies change no verdict. |
+| LK01 | `same_payment_partial` | Another file in this folder holds the same payment: the same payment authorisation with the same receipt, a receipt for the same payment id or without one, or a retry for the same checkout and amount with the same payment id; both are counted as one payment. | Keep one complete copy of each payment's evidence (both mandates and both receipts); the copies change no verdict. |
+| LK01 | `payment_id_reused` | Another file in this folder has a Payment Receipt with the same payment id from the same payment processor, but for a different checkout or amount: the processor's receipts contradict each other. They are counted as one payment, which may hide a payment. | Ask the payment processor which payments it made under this payment id; nothing in the stored evidence can settle it. |
+| LK01 | `receipt_outcome_differs` | Another file in this folder has a Payment Receipt with the same payment id from the same payment processor that reports another outcome (one success, one declined). The files are not copies of one payment. | Ask the payment processor which outcome is final for this payment id; nothing in the stored evidence can settle it. |
+| LK01 | `identity_unreadable` | The checks across bundles could not identify this bundle (the signed contents of one of its tokens cannot be written as canonical JSON), so it was not compared with the other files: whether its payment was made twice or counts against a budget cannot be told. | Find out why this token's signed contents cannot be read, with the party that signed it. |
+| LK04 | `count_uncertain` | The receipts in this folder do not say how many payments some files show (one payment id for different checkouts or amounts, or receipts without a payment id for a checkout that another receipt paid), and the budget or use limit depends on it. | Ask the payment processor which payments it made under this mandate. |
+| LK02 | `identity_unreadable` | Not evaluated: the checks across bundles could not identify this bundle (see LK01), so it was not compared with the other files. | Find out why this token's signed contents cannot be read, with the party that signed it. |
+| LK03 | `identity_unreadable` | Not evaluated: the checks across bundles could not identify this bundle (see LK01), so it was not compared with the other files. | Find out why this token's signed contents cannot be read, with the party that signed it. |
+| LK04 | `identity_unreadable` | Not evaluated: the checks across bundles could not identify this bundle (see LK01), so it was not compared with the other files. | Find out why this token's signed contents cannot be read, with the party that signed it. |
+| LK02 | `closed_mandate_reused` | The agent's payment authorisation in this bundle was used for more than one payment: the payment processor signed receipts for different payments under it. | Ask the payment processor for every payment it processed under this authorisation, and the agent provider why one authorisation was used more than once. |
+| LK02 | `closed_mandate_presented_again` | The agent's payment authorisation in this bundle appears in another file with a different receipt, but the receipts do not show a second completed payment. | Ask the payment processor whether more than one payment was processed under this authorisation. |
+| LK03 | `checkout_paid_twice` | The merchant's checkout of this payment was paid more than once: under separate payment authorisations, this one among them, the payment processor reports success for different payments. | Ask the merchant and the payment processor whether the checkout was charged twice and whether one payment was refunded. |
+| LK03 | `checkout_paid_twice_elsewhere` | The checkout of this payment authorisation was paid more than once under other payment authorisations in this folder; this bundle has no Payment Receipt that counts and reports success, so it does not show a payment of its own. | Ask the merchant and the payment processor whether the checkout was charged twice, and the agent provider why it made more than one payment authorisation for it. |
+| LK03 | `checkout_payment_repeated` | Another payment authorisation in this folder is for the same checkout, but its receipts do not show that both payments went through. | Ask the payment processor whether the checkout was charged more than once. |
+| LK04 | `budget_exceeded` | Together with the earlier payments in this folder under the same mandate, this payment exceeds the user's budget. Payments that are not in the folder can only add to the total. | Ask the agent provider why its agent approved a payment that takes the total over the user's budget. |
+| LK04 | `occurrences_exceeded` | Together with the earlier payments in this folder under the same mandate, this payment is more than the number of payments the user allowed. | Ask the agent provider why its agent made more payments than the user's mandate allows. |
+| LK04 | `currency_mismatch` | This payment is not in the currency of the user's budget. | Ask the agent provider why its agent approved this although the user's mandate does not allow it. |
+| LK04 | `history_currency_mismatch` | The earlier payments in this folder are in another currency than the budget, so they cannot be added up. | - |
 | CM04 | `unreferenced_disclosure` | Part of the user's shopping instructions was changed after they were signed. | Ask the agent provider for the user's original shopping instructions, exactly as they were issued. |
 | CM04 | `duplicate_disclosure` | Part of the user's shopping instructions was changed after they were signed. | Ask the agent provider for the user's original shopping instructions, exactly as they were issued. |
 | PM04 | `unreferenced_disclosure` | Part of the user's payment instructions was changed after they were signed. | Ask the agent provider for the user's original payment instructions, exactly as they were issued. |
@@ -292,4 +326,176 @@ Overrides for specific checks:
 | CM34 | `none_revealed` | The bundle shows none of the merchants the user allowed, so it cannot show that this merchant was allowed. | Ask the agent provider for the open checkout mandate with all of its disclosures as issued. |
 | PM33 | `none_revealed` | The bundle shows none of the payees the user allowed, so it cannot show that this payee was allowed. | Ask the agent provider for the open payment mandate with all of its disclosures as issued. |
 | PM34 | `none_revealed` | The bundle shows none of the cards or accounts the user allowed, so it cannot show that this one was allowed. | Ask the agent provider for the open payment mandate with all of its disclosures as issued. |
+| CM35 | `none_revealed` | The bundle shows none of the items the user allowed, so it cannot show that the items in the checkout were allowed. | Ask the agent provider for the open checkout mandate with all of its disclosures as issued. |
 | CM35 | `malformed_checkout` | The items in the merchant's checkout are not readable line items, so the checkout cannot match the items the user allowed. | Ask the merchant for its signed checkout with the items that were bought. |
+
+## What to change, and who can change it
+
+The readiness assessment (`ap2-evidence assess`) and `ap2-evidence explain` take the change for each finding from this table: what the team that builds or runs the system has to change so that the result does not occur again (the next step above is for the analyst of one dispute). `{maker}` is who produced the document the check reads. Codes without an entry need no change: `blocked`, `declined`, `no_at`, `no_constraint`, `no_expected_value`, `not_applicable`, `not_expected`, `prose_receipt_form`, `rejected`, `typ_variant`, `unspecified`.
+
+| Reason | What to change | Who can change it |
+| --- | --- | --- |
+| `missing_artifact` | Store {doc} with every transaction, as {party} returns it. | the party storing evidence |
+| `no_key` | Obtain the {signer}'s public key from the {signer} through a channel you trust, keep it outside the evidence, and give it to the verifier ({keyopt} or --trusted-keys). | the party storing evidence and the {signer} (who must supply its public key) |
+| `x5c_unsupported` | Obtain the {signer}'s public key itself (not only its certificate chain) and pin it ({keyopt} or --trusted-keys); this tool does not validate x5c chains. | the party storing evidence and the {signer} |
+| `key_not_pinned` | Obtain the {signer}'s public key from the {signer} through a channel you trust, keep it outside the evidence, and give it to the verifier ({keyopt} or --trusted-keys). | the party storing evidence and the {signer} |
+| `internal_error` | Report the input to the ap2-evidence maintainers (with test data only); meanwhile check {doc} by hand. | whoever runs the verifier |
+| `parse_error` | Store {doc} exactly as received, as one text token: do not re-encode, re-format, truncate or wrap it. | the party storing evidence and {maker} |
+| `alg_not_allowed` | Sign {doc} with ES256 (ECDSA P-256 with SHA-256), the algorithm AP2 v0.2 evidence uses. | {maker} |
+| `signature_invalid` | Check that the key given to the verifier for the {signer} is the key the {signer} signs with. If it is, find the step that changes {doc} after it is signed (re-serialised JSON, changed encoding or whitespace) and store the token exactly as received. | whoever runs the verifier (the keys), then the {signer} or the party storing evidence |
+| `unreferenced_disclosure` | Store {doc} exactly as presented, with its disclosures unchanged; find the step that edits, re-orders or replaces disclosures after signing. | the party storing evidence and {maker} |
+| `duplicate_disclosure` | Store {doc} exactly as presented; find the step that copies a disclosure twice. | the party storing evidence and {maker} |
+| `digest_reused` | Issue {doc} with a conforming SD-JWT library: every disclosure referenced once by a digest, no digest repeated, sha-256 as _sd_alg. | {maker} |
+| `disclosure_kind_mismatch` | Issue {doc} with a conforming SD-JWT library: every disclosure referenced once by a digest, no digest repeated, sha-256 as _sd_alg. | {maker} |
+| `claim_collision` | Issue {doc} with a conforming SD-JWT library: every disclosure referenced once by a digest, no digest repeated, sha-256 as _sd_alg. | {maker} |
+| `bad_digest` | Issue {doc} with a conforming SD-JWT library: every disclosure referenced once by a digest, no digest repeated, sha-256 as _sd_alg. | {maker} |
+| `sd_not_array` | Issue {doc} with a conforming SD-JWT library: every disclosure referenced once by a digest, no digest repeated, sha-256 as _sd_alg. | {maker} |
+| `nested_too_deep` | Issue {doc} without nesting selectively disclosable claims more deeply than its schema needs. | {maker} |
+| `unsupported_sd_alg` | Issue {doc} with sha-256 as the disclosure hash (_sd_alg). | {maker} |
+| `unresolvable` | Issue {doc} with a conforming SD-JWT library: every disclosure referenced once by a digest, no digest repeated, sha-256 as _sd_alg. | {maker} |
+| `no_mandate_object` | Issue {doc} with its mandate in delegate_payload, as the AP2 SDK does. | {maker} |
+| `multiple_mandate_objects` | Issue {doc} with exactly one mandate in delegate_payload. | {maker} |
+| `wrong_vct` | Issue {doc} with the AP2 v0.2 type (vct) of the mandate it is, and store each mandate under its own member of the bundle. | {maker} and the party storing evidence |
+| `no_cnf_jwk` | Issue the open {kind} mandate with cnf.jwk naming the agent's public key. | the mandate issuer |
+| `invalid_cnf_jwk` | Issue the open {kind} mandate with cnf.jwk holding a valid EC P-256 public key (only kty, crv, x, y and optional kid). | the mandate issuer |
+| `wrong_typ` | Have the agent sign the closed {kind} mandate with the header typ kb+sd-jwt. | the agent provider |
+| `intermediate_typ` | Store the final agent-signed closed {kind} mandate, not an intermediate delegation step. | the agent provider and the party storing evidence |
+| `binding_claim_count` | Have the agent put exactly one sd_hash (the hash of the open mandate as presented) into the closed {kind} mandate. | the agent provider |
+| `binding_mismatch` | Store the open {kind} mandate exactly as the agent presented it when it signed, in the same bundle as the closed mandate; do not swap or re-serialise either part. | the party storing evidence and the agent provider |
+| `cnf_in_closed` | Have the agent sign closed {kind} mandates without a cnf claim (AP2 v0.2 closed mandates are final). | the agent provider |
+| `missing_field` | Fill every field the AP2 schema requires in {doc} before it is signed. | {maker} |
+| `wrong_type` | Write every field of {doc} with the JSON type the AP2 schema requires (integers for amounts and times). | {maker} |
+| `aud_mismatch` | Have the agent present the mandate to the recipient it is meant for (aud), and give the verifier the audience you expect. | the agent provider and whoever runs the verifier |
+| `nonce_mismatch` | Store with each transaction the nonce of its own session, and have the agent sign each closed mandate with the nonce it was given. | the agent provider and the party storing evidence |
+| `aud_missing` | Have the agent name the recipient (aud) in every closed mandate. | the agent provider |
+| `nonce_missing` | Have the agent put the session's nonce into every closed mandate. | the agent provider |
+| `no_kb_iat` | Have the agent put its signing time (iat) into every closed mandate. | the agent provider |
+| `iat_not_integer` | Have the agent write the signing time (iat) as whole Unix seconds. | the agent provider |
+| `signed_before_open` | Keep the clocks of the systems that sign mandates and receipts in step (NTP), and make the agent sign only while the user's open mandate is in force. | the agent provider and the mandate issuer |
+| `signed_after_expiry` | Keep the clocks of the systems that sign mandates and receipts in step (NTP), and make the agent sign only while the user's open mandate is in force. | the agent provider |
+| `open_iat_after_exp` | Issue open mandates whose expiry (exp) is after their issue time (iat). | the mandate issuer |
+| `after_closed_exp` | Give --at a time inside the mandate's validity, or check why the payment was made after the mandate expired. | whoever runs the verifier, then the agent provider |
+| `not_valid_at` | Give --at a time inside the mandate's validity, or check why the payment was made outside it. | whoever runs the verifier, then the agent provider |
+| `delegation_unsupported` | Use AP2 v0.2 mandates with one or two segments (open and closed); agent-to-agent delegation chains cannot be verified with this tool. | the agent provider |
+| `unknown_constraint_type` | Issue open mandates only with the constraint types defined by AP2 v0.2. | the mandate issuer |
+| `preset_claim_changed` | Make the agent copy every value the user fixed in the open {kind} mandate unchanged into the closed mandate. | the agent provider |
+| `malformed_constraint` | Issue the user's limits in the form the AP2 v0.2 schema gives for each constraint type. | the mandate issuer |
+| `missing_required_constraint` | Issue the open {kind} mandate with every limit its schema expects. | the mandate issuer |
+| `no_constraints` | Issue open mandates with the limits the user set (amount, merchants, items); a mandate without limits lets the agent buy anything. | the mandate issuer |
+| `hidden_constraint` | Store {doc} exactly as the agent presented it, with all of its disclosures; a withheld part cannot be recovered from the bundle later. | the party storing evidence and the agent provider |
+| `withheld_claim` | Store {doc} exactly as the agent presented it, with all of its disclosures; a withheld part cannot be recovered from the bundle later. | the party storing evidence and the agent provider |
+| `none_revealed` | Store {doc} exactly as the agent presented it, with all of its disclosures; a withheld part cannot be recovered from the bundle later. | the party storing evidence and the agent provider |
+| `item_not_revealed` | Store {doc} exactly as the agent presented it, with all of its disclosures; a withheld part cannot be recovered from the bundle later. | the party storing evidence and the agent provider |
+| `merchant_not_allowed` | Make the agent check every limit of the user's open {kind} mandate before it signs, and refuse (or ask the user) when the checkout or payment is outside a limit. | the agent provider |
+| `payee_not_allowed` | Make the agent check every limit of the user's open {kind} mandate before it signs, and refuse (or ask the user) when the checkout or payment is outside a limit. | the agent provider |
+| `item_not_acceptable` | Make the agent check every limit of the user's open {kind} mandate before it signs, and refuse (or ask the user) when the checkout or payment is outside a limit. | the agent provider |
+| `quantity_exceeded` | Make the agent check every limit of the user's open {kind} mandate before it signs, and refuse (or ask the user) when the checkout or payment is outside a limit. | the agent provider |
+| `requirement_unfilled` | Make the agent fill every line-item requirement of the user's mandate completely, as the AP2 prose requires (the SDK accepts a partly filled one). | the agent provider |
+| `empty_acceptable_items` | List the items the user allowed in every acceptable_items array; do not rely on an empty list to mean 'any item', which only the upstream SDK defines. | the mandate issuer |
+| `too_many_lines` | Check this checkout by hand; it has more lines than this tool evaluates. | whoever runs the verifier |
+| `too_large` | Check this limit by hand; it is larger than this tool evaluates. | whoever runs the verifier |
+| `empty_checkout` | Have the merchant sign checkouts that list the items bought. | the merchant |
+| `amount_above_max` | Make the agent check every limit of the user's open {kind} mandate before it signs, and refuse (or ask the user) when the checkout or payment is outside a limit. | the agent provider |
+| `amount_below_min` | Make the agent check every limit of the user's open {kind} mandate before it signs, and refuse (or ask the user) when the checkout or payment is outside a limit. | the agent provider |
+| `currency_mismatch` | Make the agent check every limit of the user's open {kind} mandate before it signs, and refuse (or ask the user) when the checkout or payment is outside a limit. | the agent provider |
+| `instrument_not_allowed` | Make the agent check every limit of the user's open {kind} mandate before it signs, and refuse (or ask the user) when the checkout or payment is outside a limit. | the agent provider |
+| `no_instrument` | Have the agent name the card or account used in every closed payment mandate. | the agent provider |
+| `pisp_not_allowed` | Make the agent check every limit of the user's open {kind} mandate before it signs, and refuse (or ask the user) when the checkout or payment is outside a limit. | the agent provider |
+| `no_pisp` | Have the agent name the payment initiation provider in the closed payment mandate when the user's limit refers to one. | the agent provider |
+| `execution_date_before_window` | Make the agent check every limit of the user's open {kind} mandate before it signs, and refuse (or ask the user) when the checkout or payment is outside a limit. | the agent provider |
+| `execution_date_after_window` | Make the agent check every limit of the user's open {kind} mandate before it signs, and refuse (or ask the user) when the checkout or payment is outside a limit. | the agent provider |
+| `malformed_mandate` | Write every value of {doc} in the form its AP2 schema requires. | {maker} |
+| `budget_exceeded` | Enforce the user's budget across payments: keep a running total per open payment mandate and refuse a payment that would exceed it. | the agent provider |
+| `occurrences_exceeded` | Enforce the user's limit on the number of payments: count the payments per open payment mandate and refuse one more than allowed. | the agent provider |
+| `recurrence_malformed` | Issue the rule for repeated payments in the form the AP2 v0.2 schema gives. | the mandate issuer |
+| `recurrence_missing_companion` | Issue a rule for repeated payments together with the amount or budget limit it needs. | the mandate issuer |
+| `history_needed` | Keep, for each open payment mandate, the amount and the number of every payment made under it, so that budgets and use limits can be checked when a payment is disputed. | the party storing evidence |
+| `cumulative_unverifiable` | Keep, for each open payment mandate, the amount and the number of every payment made under it, so that budgets and use limits can be checked when a payment is disputed. | the party storing evidence |
+| `history_currency_mismatch` | Keep the payment history of each open payment mandate in the currency of its budget. | the party storing evidence and whoever runs the verifier |
+| `checkout_jwt_missing` | Store the closed checkout mandate with the merchant's signed checkout (checkout_jwt) disclosed. | the party storing evidence and the agent provider |
+| `not_jws` | Store {doc} exactly as received, as one text token: do not re-encode, re-format, truncate or wrap it. | the party storing evidence and {maker} |
+| `payload_not_object` | Store {doc} exactly as received, as one text token: do not re-encode, re-format, truncate or wrap it. | the party storing evidence and {maker} |
+| `hash_mismatch` | Store the merchant's signed checkout exactly as the agent hashed it (checkout_hash); do not re-serialise it. | the party storing evidence and the agent provider |
+| `checkout_hash_missing` | Have the agent put checkout_hash (the hash of the merchant's signed checkout) into the closed checkout mandate. | the agent provider |
+| `not_ascii` | Have the merchant sign checkouts as ASCII JSON (non-ASCII characters escaped), so that their hash is unambiguous. | the merchant |
+| `malformed_checkout` | Have the merchant sign checkouts in the UCP Checkout format with well-typed members. | the merchant |
+| `not_ucp` | Have the merchant sign checkouts in the UCP Checkout format. | the merchant |
+| `no_merchant` | Have the merchant name itself (merchant id, name, website) in every signed checkout. | the merchant |
+| `merchant_unreadable` | Have the merchant name itself (merchant id, name, website) in every signed checkout. | the merchant |
+| `line_items_unreadable` | Have the merchant sign checkouts with readable line items (item id and quantity). | the merchant |
+| `checkout_canceled` | Make the agent approve and pay only checkouts that are ready for payment, not canceled ones. | the agent provider and the merchant |
+| `checkout_not_final` | Make the agent approve only checkouts that the merchant marked ready for payment. | the agent provider and the merchant |
+| `transaction_id_mismatch` | Store the payment mandate in the same bundle as the checkout it pays, and make the agent set transaction_id to that checkout's hash. | the party storing evidence and the agent provider |
+| `checkout_hash_mismatch` | Store the payment mandate in the same bundle as the checkout mandate it belongs to. | the party storing evidence and the agent provider |
+| `reference_mismatch` | Store each document in the bundle of the transaction it refers to; do not mix documents of different transactions. | the party storing evidence |
+| `reference_unverifiable_withheld` | Store the open checkout mandate exactly as issued, with all of its disclosures, so that the payment's reference to it can be checked. | the party storing evidence and the agent provider |
+| `issuer_jwt_form_with_withheld` | Store the open checkout mandate exactly as issued, with all of its disclosures. | the party storing evidence and the agent provider |
+| `amount_mismatch` | Make the agent pay exactly the total of the merchant's signed checkout, in its currency. | the agent provider |
+| `negative_total` | Have the merchant sign checkouts with a total that is not negative. | the merchant |
+| `no_single_total` | Have the merchant sign checkouts that state exactly one total. | the merchant |
+| `total_unreadable` | Have the merchant sign checkouts with a readable total (amount in minor units and currency). | the merchant |
+| `payee_mismatch` | Make the agent pay the merchant named in the signed checkout and no one else. | the agent provider |
+| `payee_details_differ` | Make the agent copy the payee's name and website from the merchant's signed checkout. | the agent provider |
+| `merchant_details_differ` | Keep the merchant's name and website in the user's mandate the same as the merchant uses in its checkouts. | the mandate issuer and the merchant |
+| `agent_key_differs` | Have one agent key approve both the checkout and the payment of one transaction. | the agent provider |
+| `issuer_key_differs` | Issue the open checkout mandate and the open payment mandate of one transaction with the same mandate-issuer key. | the mandate issuer |
+| `sd_jwt_receipt` | Issue {doc} as a plain signed JWT (JWS), as the AP2 SDK's receipt client does. | {party} |
+| `unsigned_receipt` | Have {party} return {doc} as a signed receipt (JWS), and store that. | {party} and the party storing evidence |
+| `conflicting_outcome` | Issue {doc} with one outcome only. | {party} |
+| `success_with_error` | Issue {doc} without an error code when the outcome is success. | {party} |
+| `receipt_before_mandate` | Keep the clock of {party} in step (NTP), and issue a receipt only after the mandate it answers. | {party} |
+| `issuer_mismatch` | Have {party} name itself as the issuer (iss) of {doc}. | {party} |
+| `not_object` | Store each transaction's evidence as one bundle in the documented format (ap2-evidence pack builds one). | the party storing evidence |
+| `bad_version` | Store bundles with bundle_version ap2-evidence/1 (ap2-evidence pack builds one). | the party storing evidence |
+| `bad_member_type` | Store each member of the bundle with the type the bundle format gives (tokens as strings). | the party storing evidence |
+| `too_long` | Check the bundle member that is this long; a token of this size is not one AP2 produces. | the party storing evidence |
+| `unknown_member` | Use only the member names of the bundle format. | the party storing evidence |
+| `no_artifacts` | Store the two mandates and the two receipts of every transaction in its bundle. | the party storing evidence |
+| `invalid_key` | Replace the invalid key with the party's EC P-256 public key, obtained from that party. | the party storing evidence and whoever runs the verifier |
+| `unknown_role` | Give keys only under the roles mandate_issuer, merchant and payment_processor. | the party storing evidence and whoever runs the verifier |
+| `no_keys` | Obtain the public keys of the mandate issuer, the merchant and the payment processor through a channel you trust, and give them to the verifier (--trusted-keys). | the party storing evidence and whoever runs the verifier |
+| `agent_key_mismatch` | Check the agent key you expect; if it is right, find out why the mandates name another agent key. | whoever runs the verifier, then the agent provider |
+| `checkout_id_mismatch` | Check that the bundle is stored under the right order (checkout id). | the party storing evidence and whoever runs the verifier |
+| `merchant_id_mismatch` | Check that the bundle is stored under the right merchant. | the party storing evidence and whoever runs the verifier |
+| `total_mismatch` | Compare the expected total with the merchant's records; if it is right, find out why the checkout total differs. | whoever runs the verifier, then the merchant |
+| `constraint_missing` | Issue open mandates with every limit your rules require. | the mandate issuer |
+| `duplicate_file` | Store each payment's evidence once, as one complete bundle. | the party storing evidence |
+| `duplicate_evidence` | Store each payment's evidence once, as one complete bundle. | the party storing evidence |
+| `same_payment_partial` | Store each payment's evidence once, as one complete bundle with both receipts. | the party storing evidence |
+| `payment_id_reused` | Nothing can be changed in the stored evidence: only the payment processor can say whether one payment id was given to two payments, and give each payment its own id. | the payment processor |
+| `receipt_outcome_differs` | Nothing can be changed in the stored evidence: only the payment processor can say which of its receipts for this payment id is final. | the payment processor |
+| `identity_unreadable` | Have the signer issue tokens whose signed contents are plain JSON values (no number too large for a float); the stored token itself cannot be changed. | the party that signed the token |
+| `count_uncertain` | Nothing can be changed in the stored evidence: only the payment processor can say how many payments it made, and give each payment its own payment id. | the payment processor |
+| `closed_mandate_reused` | Make sure that a closed payment mandate can be paid only once: refuse, or flag for review, a payment under an authorisation that was already paid. | the agent provider and the payment processor |
+| `closed_mandate_presented_again` | Store one bundle per payment attempt and keep the receipt of each attempt with it, so that a retry cannot be taken for a second payment. | the party storing evidence and the payment processor |
+| `checkout_paid_twice` | Make sure that a checkout can be paid only once: refuse, or flag for review, a second payment authorisation for a checkout that was already paid. | the agent provider and the payment processor |
+| `checkout_paid_twice_elsewhere` | Make sure that a checkout can be paid only once, and make the agent sign one payment authorisation per checkout: refuse, or flag for review, a second authorisation for a checkout that was already paid. | the agent provider and the payment processor |
+| `checkout_payment_repeated` | Store one bundle per payment attempt and keep the receipt of each attempt with it, so that a retry cannot be taken for a second payment. | the party storing evidence and the agent provider |
+
+Overrides for specific checks:
+
+| Check | Reason | What to change | Who can change it |
+| --- | --- | --- | --- |
+| CM08 | `signature_invalid` | Make the agent sign the closed checkout mandate with the key the open mandate names (cnf.jwk), and store the token exactly as signed. | the agent provider |
+| PM08 | `signature_invalid` | Make the agent sign the closed payment mandate with the key the open mandate names (cnf.jwk), and store the token exactly as signed. | the agent provider |
+| CM08 | `alg_not_allowed` | Make the agent sign the closed checkout mandate with ES256 and the key the open mandate names (cnf.jwk). | the agent provider |
+| PM08 | `alg_not_allowed` | Make the agent sign the closed payment mandate with ES256 and the key the open mandate names (cnf.jwk). | the agent provider |
+| CM01 | `parse_error` | Store the checkout mandate chain exactly as the agent presented it (open~~closed), as one text token without line breaks or quotes. | the party storing evidence and the agent provider |
+| PM01 | `parse_error` | Store the payment mandate chain exactly as the agent presented it (open~~closed), as one text token without line breaks or quotes. | the party storing evidence and the agent provider |
+| CR01 | `not_jws` | Store the Checkout Receipt exactly as the merchant returned it (a signed JWT), not a decoded copy. | the party storing evidence and the merchant |
+| PR01 | `not_jws` | Store the Payment Receipt exactly as the payment processor returned it (a signed JWT), not a decoded copy. | the party storing evidence and the payment processor |
+| CR04 | `reference_mismatch` | Store with each checkout mandate the Checkout Receipt the merchant issued for it; do not attach the receipt of another checkout. | the party storing evidence and the merchant |
+| PR04 | `reference_mismatch` | Store with each payment mandate the Payment Receipt the payment processor issued for it; do not attach the receipt of another payment. | the party storing evidence and the payment processor |
+| PM30 | `reference_mismatch` | Store the payment mandate in the same bundle as the checkout it pays. | the party storing evidence and the agent provider |
+| PM31 | `reference_mismatch` | Store the payment mandate in the same bundle as the open checkout mandate it refers to (payment.reference), exactly as issued. | the party storing evidence and the agent provider |
+| CM31 | `hash_mismatch` | Store the merchant's signed checkout exactly as the agent hashed it (checkout_hash); do not re-serialise it. | the party storing evidence and the agent provider |
+| CR03 | `missing_field` | Have the merchant issue Checkout Receipts with every field of the AP2 receipt schema. | the merchant |
+| PR03 | `missing_field` | Have the payment processor issue Payment Receipts with every field of the AP2 receipt schema. | the payment processor |
+| CM35 | `malformed_checkout` | Have the merchant sign checkouts whose line items each have an item id and a positive quantity. | the merchant |
+| CM33 | `malformed_checkout` | Have the merchant sign checkouts in the UCP Checkout format with well-typed members. | the merchant |
+| XC01 | `currency_mismatch` | Make the agent pay in the currency of the merchant's signed checkout. | the agent provider |
+| CM34 | `no_merchant` | Have the merchant name itself (merchant id, name, website) in every signed checkout. | the merchant |
+| LK04 | `budget_exceeded` | Enforce the user's budget across payments: keep a running total per open payment mandate and refuse a payment that would exceed it. | the agent provider |
+| LK04 | `occurrences_exceeded` | Enforce the user's limit on the number of payments: count the payments per open payment mandate and refuse one more than allowed. | the agent provider |
+| LK04 | `currency_mismatch` | Make the agent pay under a budget only in the budget's currency. | the agent provider |
+| LK04 | `history_currency_mismatch` | Pay under one open payment mandate in the currency of its budget only. | the agent provider |

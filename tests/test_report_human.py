@@ -109,7 +109,9 @@ def test_every_reason_code_has_wording_and_unknown_codes_fall_back() -> None:
     codes = doc.split("Generic codes:", 1)[1].split("## issue", 1)[0]
     listed = set(re.findall(r"`([a-z0-9_]+)`", codes)) - {"blocked_by"}
     assert len(listed) > 100
-    missing = sorted(code for code in listed if code not in REASONS)
+    # the codes of the checks across bundles have check-specific wording (LK01-LK04)
+    linked = {code for code in listed if any(reason_text(f"LK0{i}", code) for i in range(1, 5))}
+    missing = sorted(code for code in listed if code not in REASONS and code not in linked)
     assert not missing, missing
     rt = reason_text("CM03", "some_future_code")
     assert rt is None
@@ -144,7 +146,11 @@ def test_disclosure_swap_has_one_primary_and_consequences() -> None:
     assert f"1 underlying problem; the other {len(fails) - 1} failures follow from it." in text
     concl = r.finding + " " + r.meaning + " " + " ".join(r.next_steps)
     assert "(the list of allowed merchants) was changed after they were signed" in r.finding
-    assert "Whoever supplied this file supplied altered evidence." in r.meaning
+    assert (
+        "This file's content does not match what was signed: it was changed after signing, "
+        "whether on purpose, by a program that rewrote it, or by damage in storage."
+    ) in r.meaning
+    assert "Whoever" not in r.meaning
     assert "side effects of this change" in r.finding
     assert not re.search(r"\b(CM|PM)\d\d\b", concl)  # no check IDs in the conclusion
 

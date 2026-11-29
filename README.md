@@ -4,11 +4,11 @@
 
 `ap2-evidence` takes the mandates and receipts of one purchase made by an AI agent under [AP2](https://github.com/google-agentic-commerce/AP2) (Agent Payments Protocol, v0.2) and tells you, in plain words, whether they show that the user authorised that payment, which link is broken if they do not, and what could not be checked.
 
-It runs offline, has one dependency, and is free (Apache-2.0). Independent project, not affiliated with Google, the FIDO Alliance or the AP2 maintainers. Version 0.1, alpha.
+It runs offline, has one dependency, and is free (Apache-2.0). Independent project, not affiliated with Google, the FIDO Alliance or the AP2 maintainers. Alpha: 0.1.0 is the released version, 0.2 is in development.
 
 ## Why this exists
 
-An agent can overspend while every signature is valid. The user allows "up to USD 200 at this merchant", the merchant's checkout says USD 199, and the agent signs a payment of USD 250 with its own, correctly delegated key. A verifier that only checks signatures passes it. This one reports:
+An agent can overspend while every signature is valid. The user allows "up to USD 200 at this merchant", the merchant's checkout says USD 199, and the agent signs a payment of USD 250 with its own, correctly delegated key. A verifier that only checks signatures passes it. This one reports, in a 30-second demo (`pipx install ap2-evidence`, then `ap2-evidence demo --tamper amount`):
 
 ```text
 VERDICT: FAILED (keys: supplied in bundle, not pinned)
@@ -30,6 +30,14 @@ VERDICT: FAILED (keys: supplied in bundle, not pinned)
 
 The second reason is timing. Evidence problems show up weeks after the purchase, when someone disputes it, and by then they cannot be repaired: the receipt was never stored, the key has rotated, a withheld part of the mandate is gone. Checking evidence when it is captured costs one command.
 
+## Three uses
+
+1. **Check one payment's evidence.** `ap2-evidence verify purchase.bundle.json --trusted-keys keys.json` gives the verdict, the broken link if there is one, and what could not be checked. See [Verify your own evidence](#verify-your-own-evidence).
+2. **Check before launch that your system stores enough evidence.** `ap2-evidence assess sandbox-evidence --trusted-keys keys.json` verifies a folder of test transactions and writes a readiness assessment with a fix list. See [Before launch](#before-launch-an-evidence-readiness-assessment).
+3. **Keep a signed record that can be re-run.** `ap2-evidence record make` signs what the verification found for these exact bytes and keys; `record check` re-runs it months later. See [Keep a signed record](#keep-a-signed-record-of-the-result).
+
+`assess`, `record` and `--link-payments` are in the development version, not yet in a release; see [Install](#install).
+
 ## Who it is for
 
 | You are | What you get |
@@ -47,6 +55,8 @@ The second reason is timing. Evidence problems show up weeks after the purchase,
 **Not tested against production traffic.** To our knowledge nobody has published a production AP2 transaction yet. If you have sandbox or pilot evidence, running it through this tool and [reporting what happens](#something-looks-wrong) is the most useful contribution there is.
 
 ## Install
+
+`assess`, `record` and `--link-payments` need the development version until 0.2.0 is released: install it as described under [Development version](#development-version); the commands below install the released 0.1.0.
 
 Python 3.10 or newer. With [pipx](https://pipx.pypa.io), one command puts `ap2-evidence` on your PATH:
 
@@ -72,27 +82,41 @@ source .venv/bin/activate
 
 Windows (PowerShell or Command Prompt):
 
-```bash
+```powershell
 python -m venv .venv
 ```
 
-```bash
+```powershell
 .venv\Scripts\python -m pip install ap2-evidence
 ```
 
 On Windows, write `.venv\Scripts\ap2-evidence` wherever the commands below say `ap2-evidence`. That works in every shell and needs no activation script.
 
-To install the unreleased development version from the main branch instead, give the git URL in place of the package name:
+### Development version
+
+The unreleased development version from the main branch is needed for `assess`, `record` and `--link-payments` until 0.2.0 is released. Installing from a git URL needs [git](https://git-scm.com) on your PATH. With pipx, give the git URL in place of the package name:
 
 ```bash
 pipx install git+https://github.com/lifst-coder/ap2-evidence
 ```
 
-Check it:
+Without pipx, into a virtual environment (macOS and Linux; on Windows write `.venv\Scripts\python`):
+
+```bash
+python3 -m venv .venv
+```
+
+```bash
+.venv/bin/python -m pip install git+https://github.com/lifst-coder/ap2-evidence
+```
+
+Check it (the development version reports `0.2.0.dev0`):
 
 ```bash
 ap2-evidence --version
 ```
+
+**Not the same as `ap2-evidence-pack`.** [ap2-evidence-pack](https://github.com/robertolocatelli81-dev/ap2-evidence-pack) is a separate project by another author. Its package also installs a command named `ap2-evidence` and a top-level Python module named `ap2_evidence` (as of its version 1.11.2 on PyPI), so the two clash in one environment. If you use both, install them in separate environments (pipx does this for you).
 
 Some examples below read files from this repository (`examples/`, `tests/fixtures/`). To run those, get a copy and run them from its root:
 
@@ -141,6 +165,22 @@ ap2-evidence verify tests/fixtures/upstream-sdk/samples_hnp_card/bundle.json --t
 ap2-evidence explain PM32
 ```
 
+**6. A folder of payments, read together** (development version, see [Development version](#development-version)). `demo --sample-folder` writes twelve bundles signed with one set of throwaway keys (good payments, a copy, a payment presented again, a checkout paid twice, a payment over its limit, a missing receipt, a tampered file, a declined payment, a budget exceeded) to `sample/evidence`, and their keys to `sample/trusted-keys.json`. It never replaces existing files unless you add `--force`.
+
+```bash
+ap2-evidence demo --sample-folder sample
+```
+
+```bash
+ap2-evidence verify sample/evidence --link-payments --trusted-keys sample/trusted-keys.json
+```
+
+```bash
+ap2-evidence assess sample/evidence --trusted-keys sample/trusted-keys.json
+```
+
+The walkthroughs in [docs/readiness-assessment.md](https://github.com/lifst-coder/ap2-evidence/blob/main/docs/readiness-assessment.md#sample) and [docs/linking-payments.md](https://github.com/lifst-coder/ap2-evidence/blob/main/docs/linking-payments.md#try-it-on-the-sample-folder) use this folder.
+
 ## Verdicts
 
 | Verdict | Meaning | Exit code |
@@ -153,6 +193,21 @@ ap2-evidence explain PM32
 
 Exit code 2 means the input could not be read (missing file, not JSON, wrong command line).
 
+### Exit codes of every command
+
+| Command | 0 | 1 | 3 | 4 | 2 |
+| :-- | :-- | :-- | :-- | :-- | :-- |
+| `verify BUNDLE`, `demo`, `record make` | `VERIFIED` | `FAILED` | `INCOMPLETE` | | unreadable input or wrong command line (`record make`: nothing is signed) |
+| `verify FOLDER`, `assess` | every bundle `VERIFIED` | at least one `FAILED` | at least one `INCOMPLETE`, none `FAILED` | | as above, or at least one file in the folder could not be assessed (this outranks 1 and 3), or (`assess`) nothing to assess |
+| `record check` | the record is genuine and the re-run with the signer's options reproduced it (not a statement that the evidence is good) | valid, but the bundle, the keys, the archive or the re-run differ | valid, but not re-run (bundle or keys not given) | the signature is not valid, or it was made by another key than `--signer-key` | as above |
+| `pack`, `inspect`, `explain`, `record new-key` | done | | | | as above |
+
+Every error is one line on stderr, `ap2-evidence: error: ...`, in every command, with nothing on stdout; that includes `assess` with nothing to assess (an empty folder, or no readable bundle in it).
+
+A file in a folder that looks like a bundle but cannot be assessed (unreadable, or without `bundle_version`) counts against the run and is listed by name; JSON that is plainly something else (a keys file, a report) is listed as ignored; `--exclude PATTERN` leaves files out on purpose.
+
+Output files: `--out` (and `--summary-csv`, `--save-bundle`) replaces an existing file, as in 0.1.0, but never an input file of the same run, while `record make --out` and `pack --out` refuse to replace an existing file unless `--force` is given, because a record or a bundle is an artifact someone keeps.
+
 The two suffixes can follow any verdict (`FAILED - RECEIPTS DISAGREE`, `INCOMPLETE - PAYMENT DECLINED`): they report what the receipts say, the verdict reports whether the evidence holds. A receipt is used for this only when its own signature, required fields, reference and time checks passed. A warning never changes the verdict, but a `VERIFIED` finding lists every warning, so read the finding and not only the first word.
 
 The verdict line always says where the keys came from. `keys: pinned` means you gave the keys to the tool yourself. `keys: supplied in bundle` means they came inside the bundle and are only as trustworthy as whoever assembled it. Add `--require-pinned` to make such signatures count as not verified.
@@ -161,10 +216,10 @@ The verdict line always says where the keys came from. `keys: pinned` means you 
 
 You never need to write the bundle file by hand. The full guide is [docs/getting-evidence-in.md](https://github.com/lifst-coder/ap2-evidence/blob/main/docs/getting-evidence-in.md).
 
-**You ran the official AP2 sample.** Point `pack` at the folder the sample wrote (`.temp-db`):
+**You ran the official AP2 sample.** Point `pack` at the folder the sample wrote (`.temp-db` by default). To try it without running the sample, use the copy of that folder in this repository (from the root of a clone):
 
 ```bash
-ap2-evidence pack --from-ap2-sample-db .temp-db --keys-out sample-keys.json --out sample.bundle.json
+ap2-evidence pack --from-ap2-sample-db tests/fixtures/upstream-sdk/samples_hnp_card/temp-db --keys-out sample-keys.json --out sample.bundle.json
 ```
 
 It finds the mandate chains, pairs them by their hash link, takes the public keys and the payment nonce, never opens the private key files, and tells you what is missing and what to run next. The samples do not store their receipts, so the verdict is `INCOMPLETE` until you add them with `--checkout-receipt` and `--payment-receipt`.
@@ -205,7 +260,47 @@ Here `5002 USD` says USD 50.02 was already paid under this mandate, and `0` that
 ap2-evidence verify evidence-folder --trusted-keys keys.json --out-dir reports --summary-csv summary.csv
 ```
 
-One summary line per bundle, one report per bundle in `reports`, and the exit code of the worst result. Reports already in that folder are not replaced unless you add `--force`.
+One summary line per bundle, one report per bundle in `reports`, and the exit code of the worst result. Reports already in that folder are not replaced unless you add `--force`, and no output file ever replaces a bundle or another input of the run. Add `--link-payments` to check the bundles against each other (see the limits below), and `--jobs 4` to verify them in four processes.
+
+## Before launch: an evidence readiness assessment
+
+Run your system's sandbox transactions through `assess` to see whether the evidence it keeps will be enough when a payment is disputed months later, and what to change while you still can:
+
+```bash
+ap2-evidence assess sandbox-evidence --trusted-keys keys.json --format html --out assessment.html
+```
+
+It verifies every bundle in the folder, reads them together as `--link-payments` does, and writes one document: an overall statement chosen by a written rule (Not ready, Ready with gaps, No defects found in this sample), counted in files and in distinct payments, sixteen questions answered Yes, No, Partly, Cannot tell or Does not apply, findings ranked by how many bundles they affect, a fix list in three groups in which each item says what was expected, what was found, what to change and who can change it, what the assessment cannot tell, and the words it uses in plain language. There is no score. The exit code is that of a batch run, so it can gate a release. See [docs/readiness-assessment.md](https://github.com/lifst-coder/ap2-evidence/blob/main/docs/readiness-assessment.md).
+
+On the sample folder of the tour (`ap2-evidence demo --sample-folder sample`, then `ap2-evidence assess sample/evidence --trusted-keys sample/trusted-keys.json`) the assessment begins:
+
+```text
+AP2 evidence readiness assessment (ap2-evidence 0.2.0.dev0, AP2 v0.2)
+=====================================================================
+OVERALL: NOT READY
+  Not ready: 10 of 12 files, holding 8 of 10 distinct payments, could not be defended with the
+  evidence as stored.
+```
+
+Twelve files hold ten distinct payments, because a byte copy and a second presentation of one payment are counted with it; the checks across bundles and the batch summary of `verify --link-payments` count the same ten.
+
+## Keep a signed record of the result
+
+A report file is text anyone could have typed. `record make` verifies one bundle exactly as `verify` does and signs a record that names the bundle's SHA-256, the pinned keys (by thumbprint), the options, the tool version and every check's result. With `--archive` it also writes a zip holding the bundle, the keys and the reports, so that the verification can be run again months later, after keys have rotated.
+
+```bash
+ap2-evidence record new-key --out signer.pem --public-out signer.jwk
+```
+
+```bash
+ap2-evidence record make purchase.bundle.json --trusted-keys keys.json --signing-key signer.pem --out purchase.record.jws --archive purchase.archive.zip
+```
+
+```bash
+ap2-evidence record check --archive purchase.archive.zip --signer-key signer.jwk
+```
+
+`record check` verifies the signature, compares the bundle and the keys with the record and re-runs the verification. It lists the record's options, marks those that differ from what `verify` uses by default, and gives the verdict with the default options; with `--defaults` a different verdict is a failure (exit 1). See [docs/verification-record.md](https://github.com/lifst-coder/ap2-evidence/blob/main/docs/verification-record.md).
 
 ## Use it in CI
 
@@ -223,6 +318,8 @@ If your system emits AP2 evidence, make "someone else can verify it" a test. In 
 
 The job fails when a bundle is `FAILED` or `INCOMPLETE` (set `fail-on-incomplete: "false"` to allow incomplete ones), and the summary appears on the run page. Anywhere else, `ap2-evidence verify` and its exit code do the same.
 
+For a folder or several bundles, `link-payments: "true"` reads them together (`--link-payments`), and `jobs: "4"` verifies them in four processes (`--jobs 4`). Both are off by default and ignored, with a warning, for a single bundle. They are not in `v0.1.0`: until a release has them, use `lifst-coder/ap2-evidence@main`. All inputs reach the script through environment variables, never through the workflow text.
+
 ## What it checks
 
 86 checks with stable IDs. Every result that is not a pass carries a machine-readable reason such as `amount_above_max`, a plain sentence, and a suggested next step. The catalogue is in [docs/checks.md](https://github.com/lifst-coder/ap2-evidence/blob/main/docs/checks.md).
@@ -236,6 +333,7 @@ The job fails when a bundle is `FAILED` or `INCOMPLETE` (set `fail-on-incomplete
 | Your expectations | `EX01`-`EX05` | The agent key, checkout id, merchant id, total and required constraints you said to expect. |
 | Checkout receipt | `CR01`-`CR07` | Parses; merchant signature; required fields; refers to the closed checkout mandate; outcome; not issued before the mandate. |
 | Payment receipt | `PR01`-`PR07` | The same for the payment processor's receipt. |
+| Across bundles | `LK01`-`LK04` | Only with `--link-payments` (and in `assess`): a copy of the same payment, a payment mandate or a checkout used for two payments, a budget or use limit exceeded by the earlier payments of the run. |
 
 Hostile input (truncated tokens, bad base64, duplicate JSON keys, `alg: none`, oversized or deeply nested data, constraints built to exhaust the CPU) ends as a failed or skipped check or a one-line error. It does not crash or hang.
 
@@ -244,7 +342,10 @@ Hostile input (truncated tokens, bad base64, duplicate JSON keys, `alg: none`, o
 - **It does not know whose key a key is.** There is no key discovery in AP2 v0.2. Trust in the issuer's, merchant's and processor's keys has to come from you, and you should pin only the keys of the parties to this transaction.
 - **It cannot see what was withheld.** If an open mandate hides a constraint, the verdict is `FAILED`. Any other hidden part makes it `INCOMPLETE`, because a withheld limit and a harmless decoy look the same. Store open mandates with all their disclosures.
 - **`INCOMPLETE` is not a mild `FAILED`, and it is not a pass.** Whoever assembles a bundle can sometimes turn a failure into `INCOMPLETE` by leaving things out: presenting a mandate with fewer disclosures than were issued makes the link between payment and checkout impossible to recompute, and that looks the same as a payment that points at a different checkout. The report says so. Treat `INCOMPLETE` as "ask for the missing piece", never as "probably fine".
-- **One bundle, one payment.** Use of the same mandate for a second payment is invisible, and the figures you give with `--prior-total` and `--prior-uses` are taken on your word.
+- **One bundle, one payment, unless you link them.** Verified alone, a bundle cannot show a second use of its mandate. `verify FOLDER --link-payments` (and `assess`) reads the bundles of a run together. A closed payment mandate or a checkout for which the payment processor's signed receipts show two different payments is `FAILED`; copies of a payment, also with another valid signature on any token, count as one payment. When the receipts do not show two payments (a retry, a declined attempt), it is a warning. Budget and use limits are checked against the earlier payments in the folder. Figures given with `--prior-total` and `--prior-uses` are taken on your word.
+- **Linking sees only the folder.** Payments that are not in it are not counted, so linking can show a limit exceeded but never shows it respected; such a bundle stays `INCOMPLETE`. See [docs/linking-payments.md](https://github.com/lifst-coder/ap2-evidence/blob/main/docs/linking-payments.md).
+- **A record is one bundle's result, signed.** Its time is the signer's clock, not an independent timestamp; it shows what the tool found for these bytes with these keys, not that the keys belong to the parties named, and nothing about other bundles. Exit code 0 of `record check` says the record was reproduced, not that the evidence is good: the recorded verdict is on the RESULT line. See [docs/verification-record.md](https://github.com/lifst-coder/ap2-evidence/blob/main/docs/verification-record.md#limits).
+- **An assessment describes a sample.** It covers the test payments in the folder, not your production traffic, and its counts are not rates. See [docs/readiness-assessment.md](https://github.com/lifst-coder/ap2-evidence/blob/main/docs/readiness-assessment.md#what-it-cannot-tell).
 - **No revocation**, **no `x5c` certificate chains** (a token relying on one is reported as not verified unless you supply the key), **no delegation chains longer than open plus closed** (a single directly signed mandate, as in the human-present flow, is supported), no algorithms other than ES256, no AP2 v0.1 Intent and Cart mandates.
 - **Nothing after the receipts:** delivery, refunds, chargebacks. And nothing outside AP2: the x402 settlement layer, card-network messages.
 - **No expiry check against today's date.** Evidence is always expired by the time it is examined, so only the order of events is checked. Use `--at` to test validity at a specific moment.
@@ -288,9 +389,9 @@ Path("report.html").write_text(report.to_html(), encoding="utf-8")
 Path("report.json").write_text(report.to_json(), encoding="utf-8")
 ```
 
-`verify_bundle` also takes `expected=`, `history=`, `require_pinned=`, `at=` and `skew=`, the counterparts of the command-line options.
+`verify_bundle` also takes `expected=`, `history=`, `require_pinned=`, `at=` and `skew=`, the counterparts of the command-line options. `ap2_evidence.assess.assess_paths` and `ap2_evidence.record.make_record` are the Python forms of `assess` and `record make`.
 
-Output formats are described in [docs/output-formats.md](https://github.com/lifst-coder/ap2-evidence/blob/main/docs/output-formats.md). The JSON report and the bundle format are fixed by JSON Schemas shipped in the package (`ap2_evidence/schemas/`).
+Output formats are described in [docs/output-formats.md](https://github.com/lifst-coder/ap2-evidence/blob/main/docs/output-formats.md). The JSON report, the batch summary, the assessment, the record and the bundle format are fixed by JSON Schemas shipped in the package (`ap2_evidence/schemas/`).
 
 ## Development
 

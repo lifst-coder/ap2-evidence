@@ -121,6 +121,24 @@ jobs:
           CODE: ${{ steps.batch.outputs.exit-code }}
         run: test "${CODE}" = "1"
 
+      - name: A folder runs as a linked batch in two processes
+        id: linked
+        continue-on-error: true
+        uses: ./
+        with:
+          bundles: examples
+          fail-on-incomplete: "false"
+          link-payments: "true"
+          jobs: "2"
+
+      - name: Check the linked batch result
+        shell: bash
+        env:
+          CODE: ${{ steps.linked.outputs.exit-code }}
+        run: |
+          test "${CODE}" = "1"
+          grep -q "linked payments (--link-payments)" ap2-evidence-output.txt
+
   build:
     runs-on: ubuntu-latest
     steps:

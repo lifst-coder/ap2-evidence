@@ -1,23 +1,31 @@
-"""Command-line interface: ``ap2-evidence demo | verify | pack | inspect | explain``.
+"""Command-line interface: ``ap2-evidence COMMAND``.
 
-Exit codes: 0 VERIFIED, 1 FAILED, 3 INCOMPLETE, 2 usage error or unreadable input.
-Bad input never produces a traceback: it ends as FAIL checks in the report or
-as a one-line error on stderr with exit code 2.
+The commands are ``demo``, ``verify``, ``assess``, ``record``, ``pack``, ``inspect`` and
+``explain`` (:data:`DESCRIPTION`). ``assess`` is :mod:`ap2_evidence.assess` and ``record``
+is :mod:`ap2_evidence.record`; the options they share with ``verify`` are defined once, in
+:mod:`ap2_evidence.cliopts`.
+
+Exit codes (:data:`EXIT_CODES`): 0 VERIFIED, 1 FAILED, 3 INCOMPLETE, 2 usage error or
+unreadable input; in a batch run or an assessment the worst over all bundles (2 > 1 > 3 > 0);
+``record check`` also uses 4 (signature not valid, or another signer). Bad input never
+produces a traceback: it ends as FAIL checks in the report or as a one-line error on stderr
+(``ap2-evidence: error: ...``) with exit code 2, the same in every subcommand.
 """
 
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import re
 import sys
 from pathlib import Path
 from typing import Any
 
+from . import assess as assessmod
 from . import batch as batchmod
 from . import cliopts, strictjson
 from . import explain as explainmod
+from . import record as recordmod
 from ._version import __version__
 from .bundle import (
     ARTIFACTS,
@@ -29,11 +37,26 @@ from .bundle import (
     KeyStore,
     load_trusted_keys,
     loose_bundle,
-    parse_bundle_text,
-    require_bundle_object,
 )
-from .demo import TAMPER_MODES, build_demo_bundle
-from .fileio import check_distinct, read_bytes, safe_stream_setup, write_text
+from .demo import (
+    SAMPLE_EVIDENCE,
+    SAMPLE_FILES,
+    SAMPLE_KEYS,
+    SAMPLE_README,
+    TAMPER_MODES,
+    build_demo_bundle,
+    build_sample_folder,
+    sample_readme,
+    shell_arg,
+)
+from .fileio import (
+    check_distinct,
+    check_output_target,
+    read_bytes,
+    real_key,
+    safe_stream_setup,
+    write_text,
+)
 from .fileio import decode_text as _decode_text
 from .importer import SampleImport, import_sample_db
 from .inspector import inspect_input, render_text
@@ -43,17 +66,35 @@ from .report import Report
 from .sdjwt import SdJwtError, parse_chain
 from .verify import verify_bundle
 
-EXIT_USAGE = 2
+EXIT_USAGE = cliopts.EXIT_USAGE
+MAX_JOBS = batchmod.MAX_JOBS
+"""Upper bound of --jobs (the limit of a process pool on Windows)."""
 FORMATS = ("text", "md", "json", "issue", "html")
 REPORT_EXT = {"text": "txt", "md": "md", "json": "json", "issue": "md", "html": "html"}
 _SHELL_SAFE = re.compile(r"[A-Za-z0-9_./:\\=+-]+")
 
-_LOOSE = ("checkout_mandate", "payment_mandate", "checkout_receipt", "payment_receipt")
-_ROLE_DEST = {
-    "mandate_issuer": "issuer_key",
-    "merchant": "merchant_key",
-    "payment_processor": "processor_key",
-}
+_LOOSE = cliopts.LOOSE_MEMBERS
+_ROLE_DEST = cliopts.ROLE_DEST
+
+EXIT_CODES = """\
+exit codes of demo, verify, assess and record make:
+  0  VERIFIED (a batch or an assessment: every bundle)
+  1  FAILED (a batch or an assessment: at least one bundle)
+  3  INCOMPLETE (a batch or an assessment: at least one bundle, none FAILED)
+  2  usage error or unreadable input (a batch or an assessment: at least one
+     file could not be read; this outranks 1 and 3)
+exit codes of record check:
+  0  the record is valid and the re-run reproduced it
+  1  the record is valid, but the bundle, the keys, the archive or the re-run differ
+  3  the record is valid, but it was not re-run (bundle or keys not given)
+  4  the signature is not valid, or it was made by another key than --signer-key
+  2  usage error or unreadable input
+pack, inspect, explain and record new-key exit with 0, or 2 for a usage error or
+unreadable input."""
+"""The exit-code table printed by ``ap2-evidence --help`` (the README has the same table)."""
+
+_VERDICT_EXITS = "Exit codes: 0 VERIFIED, 1 FAILED, 3 INCOMPLETE"
+_TOOL_EXITS = "Exit codes: 0 done, 2 usage error or unreadable input."
 
 
 def _setup_streams() -> None:
@@ -113,34 +154,12 @@ def _parse_at(value: str | None) -> int | None:
     return cliopts.parse_at(value)
 
 
-def _role_files(args: argparse.Namespace) -> dict[str, list[str]]:
-    return {role: list(getattr(args, dest, None) or []) for role, dest in _ROLE_DEST.items()}
-
-
-def _note(text: str) -> None:
-    print(f"ap2-evidence: note: {text}", file=sys.stderr)
-
-
 def _trusted(args: argparse.Namespace) -> KeyStore | None:
-    store: KeyStore | None = None
-    if args.trusted_keys is not None:
-        where = f"trusted keys file {args.trusted_keys}"
-        data = _read_bytes(args.trusted_keys, "trusted keys file")
-        store = load_trusted_keys(decode_text(data, where), where)
-    role_keys = collect_role_keys(_role_files(args))
-    for note in role_keys.notes():
-        _note(note)
-    return role_keys.to_keystore(store)
+    return cliopts.read_trusted(args)[0]
 
 
 def _expected(args: argparse.Namespace) -> dict[str, dict[str, str]]:
-    out: dict[str, dict[str, str]] = {}
-    for kind in ("checkout", "payment"):
-        for claim in ("aud", "nonce"):
-            value = getattr(args, f"expect_{kind}_{claim}", None)
-            if value is not None:
-                out.setdefault(kind, {})[claim] = value
-    return out
+    return cliopts.expected_values(args)
 
 
 def _command_summary(args: argparse.Namespace) -> str:
@@ -157,7 +176,7 @@ def _command_summary(args: argparse.Namespace) -> str:
         for role, dest in _ROLE_DEST.items():
             if getattr(args, dest, None):
                 parts.append(f"{ROLE_FLAGS[role]} FILE")
-        if args.skew != 300:
+        if args.skew != cliopts.DEFAULT_SKEW:
             parts += ["--skew", str(args.skew)]
         if args.at:
             parts += ["--at", args.at]
@@ -180,12 +199,86 @@ def _command_summary(args: argparse.Namespace) -> str:
             parts += ["--prior-uses", str(args.prior_uses)]
         for ctype in getattr(args, "require_constraint", None) or []:
             parts += ["--require-constraint", ctype]
+        if getattr(args, "link_payments", False):
+            parts.append("--link-payments")
     parts += ["--format", args.format]
     return " ".join(parts)
 
 
+def cmd_sample_folder(args: argparse.Namespace) -> int:
+    """Run ``demo --sample-folder DIR``: write the sample evidence folder and its keys file."""
+    for flag, value in (
+        ("--tamper", args.tamper),
+        ("--out", args.out),
+        ("--save-bundle", args.save_bundle),
+    ):
+        if value:
+            raise InputError(f"--sample-folder writes files only; it cannot be used with {flag}")
+    if args.format != "text":
+        raise InputError("--sample-folder writes files only; it cannot be used with --format")
+    root = Path(args.sample_folder)
+    if root.exists() and not root.is_dir():
+        raise InputError(f"--sample-folder {args.sample_folder}: exists and is not a folder")
+    evidence = root / SAMPLE_EVIDENCE
+    targets = [evidence / name for name, _what in SAMPLE_FILES]
+    targets += [root / SAMPLE_KEYS, root / SAMPLE_README]
+    existing = [t for t in targets if t.exists()]
+    if existing and not args.force:
+        shown = ", ".join(str(t) for t in existing[:3])
+        more = f" and {len(existing) - 3} more" if len(existing) > 3 else ""
+        raise InputError(
+            f"--sample-folder {args.sample_folder}: {len(existing)} of the files it writes "
+            f"exist already ({shown}{more}); nothing was written. Choose a new folder, or add "
+            "--force to replace them"
+        )
+    if any(t.is_dir() for t in existing):
+        raise InputError(f"--sample-folder {args.sample_folder}: a file it writes is a folder")
+    bundles, trusted = build_sample_folder()
+    try:
+        evidence.mkdir(parents=True, exist_ok=True)
+        for name, _what in SAMPLE_FILES:
+            write_text(
+                str(evidence / name), json.dumps(bundles[name], indent=2, ensure_ascii=True) + "\n"
+            )
+        write_text(str(root / SAMPLE_KEYS), json.dumps(trusted, indent=2) + "\n")
+        write_text(str(root / SAMPLE_README), sample_readme(str(evidence), str(root / SAMPLE_KEYS)))
+        ev, keys = shell_arg(str(evidence)), shell_arg(str(root / SAMPLE_KEYS))
+    except OSError as exc:
+        raise InputError(f"--sample-folder {args.sample_folder}: cannot write: {exc}") from None
+    others = sorted(
+        p.name for p in evidence.iterdir() if p.is_file() and p.name not in dict(SAMPLE_FILES)
+    )
+    lines = [
+        f"ap2-evidence demo: wrote a sample evidence folder: {len(SAMPLE_FILES)} bundles in "
+        f"{evidence}, their keys in {root / SAMPLE_KEYS} (throwaway keys made for this folder; "
+        "not real transactions).",
+        "",
+        "What each file shows:",
+        *(f"  {name}: {what}" for name, what in SAMPLE_FILES),
+        "",
+        "Try:",
+        f"  ap2-evidence assess {ev} --trusted-keys {keys}",
+        f"  ap2-evidence verify {ev} --link-payments --trusted-keys {keys}",
+    ]
+    if others:
+        lines += [
+            "",
+            f"note: {evidence} also holds {len(others)} other file(s) ({', '.join(others[:3])}"
+            f"{' ...' if len(others) > 3 else ''}); runs over the folder read them too.",
+        ]
+    sys.stdout.write("\n".join(lines) + "\n")
+    return 0
+
+
 def cmd_demo(args: argparse.Namespace) -> int:
     """Run the ``demo`` command."""
+    if args.sample_folder:
+        return cmd_sample_folder(args)
+    if args.force:
+        raise InputError("--force is used only with --sample-folder")
+    check_distinct([("--out", args.out), ("--save-bundle", args.save_bundle)], [])
+    check_output_target("--save-bundle", args.save_bundle)
+    check_output_target("--out", args.out)
     bundle = build_demo_bundle(args.tamper)
     scenario = TAMPER_MODES[args.tamper] if args.tamper else "a valid transaction"
     print(f"ap2-evidence demo: {scenario}", file=sys.stderr)
@@ -211,21 +304,7 @@ def read_loose_files(args: argparse.Namespace) -> dict[str, tuple[str, str]]:
 
 
 def _input_files(args: argparse.Namespace) -> list[tuple[str, str]]:
-    """Every input file named on the command line, with its flag (for overwrite checks)."""
-    out: list[tuple[str, str]] = []
-    for name in _LOOSE:
-        if getattr(args, name, None):
-            out.append((f"--{name.replace('_', '-')}", getattr(args, name)))
-    if getattr(args, "trusted_keys", None):
-        out.append(("--trusted-keys", args.trusted_keys))
-    for role, dest in _ROLE_DEST.items():
-        out += [(ROLE_FLAGS[role], f) for f in getattr(args, dest, None) or []]
-    if getattr(args, "expect_agent_key", None):
-        out.append(("--expect-agent-key", args.expect_agent_key))
-    for b in getattr(args, "bundle", None) or []:
-        if b != "-" and not Path(b).is_dir():
-            out.append(("BUNDLE", b))
-    return out
+    return cliopts.input_files(args)
 
 
 def _is_batch(args: argparse.Namespace) -> bool:
@@ -247,72 +326,109 @@ def cmd_verify(args: argparse.Namespace) -> int:
             "nothing to verify: give a bundle file (or '-' for stdin), a folder of bundles, or "
             "loose token files; 'ap2-evidence pack' builds a bundle from loose files"
         )
-    if args.skew < 0:
-        raise InputError("--skew must not be negative")
+    cliopts.check_skew(args)
     if args.recursive and not args.bundle:
         raise InputError("--recursive needs a folder of bundles")
     check_distinct([("--out", args.out), ("--summary-csv", args.summary_csv)], _input_files(args))
     at = _parse_at(args.at)
     if args.bundle and _is_batch(args):
         return _verify_batch(args, at)
+    batch_only = getattr(args, "link_payments", False) or getattr(args, "jobs", 1) != 1
+    if batch_only and args.bundle and args.bundle[0] != "-" and not Path(args.bundle[0]).exists():
+        raise InputError(
+            f"nothing to verify: {args.bundle[0]} not found; check the path and the current "
+            "directory"
+        )
     if args.recursive:
         raise InputError("--recursive needs a folder of bundles, not a single file")
+    for flag, given, why in (
+        (
+            "--link-payments",
+            getattr(args, "link_payments", False),
+            "linking reads several bundles together and needs more than one bundle",
+        ),
+        ("--jobs", getattr(args, "jobs", 1) != 1, "it verifies several bundles in parallel"),
+    ):
+        if given:
+            shown = "one bundle file" if args.bundle else "loose token files"
+            raise InputError(
+                f"{flag} needs a batch run: {why}, and this run has {shown}; give a folder or "
+                "several bundle files"
+            )
     opts = cliopts.verifier_options(args)
     trusted = _trusted(args)
-    bundle: Any
-    source: str | None = None
     if args.bundle:
         path = args.bundle[0]
-        data = _read_bytes(path, "bundle")
-        source = hashlib.sha256(data).hexdigest()
-        where = "bundle on stdin" if path == "-" else f"bundle {path}"
-        bundle = parse_bundle_text(decode_text(data, where), where)
-        require_bundle_object(bundle, "stdin" if path == "-" else path)
+        report = cliopts.verify_bundle_bytes(
+            cliopts.read_bundle_file(path),
+            cliopts.bundle_where(path),
+            trusted_keys=trusted,
+            skew=args.skew,
+            at=at,
+            **opts,
+        )
     else:
         loose = read_loose_files(args)
         bundle = loose_bundle({n: text for n, (_p, text) in loose.items()})
-    report = verify_bundle(bundle, trusted_keys=trusted, skew=args.skew, at=at, **opts)
-    report.source_sha256 = source
+        report = verify_bundle(bundle, trusted_keys=trusted, skew=args.skew, at=at, **opts)
     _emit(_render(report, args.format, _command_summary(args)), args.out, report.verdict)
     return report.exit_code
+
+
+def _report_renderer(args: argparse.Namespace) -> Any:
+    """The per-bundle report renderer of a batch run (module level, so a worker can use it)."""
+    command = _command_summary(args)
+
+    def render(r: Report) -> str:
+        return _render(r, args.format, command)
+
+    return render
+
+
+def _check_report_targets(
+    items: list[batchmod.Item], out_dir: Path, ext: str, args: argparse.Namespace
+) -> None:
+    """Refuse a run whose ``--out-dir`` reports would replace an input file or ``--out``.
+
+    Raises:
+        InputError: Naming the report file and the input.
+    """
+    inputs = [(i.display, i.path) for i in items] + [
+        (flag, p) for flag, p in cliopts.input_files(args)
+    ]
+    inputs += [(f, p) for f, p in (("--out", args.out), ("--summary-csv", args.summary_csv)) if p]
+    keys = {real_key(p): flag for flag, p in inputs}
+    for name in batchmod.report_names(items, ext):
+        target = str(out_dir / name)
+        flag = keys.get(real_key(target))
+        if flag is not None:
+            raise InputError(
+                f"--out-dir {out_dir} would write the report {name} over {flag}; writing it "
+                "would destroy that file, so choose another output folder"
+            )
 
 
 def _verify_batch(args: argparse.Namespace, at: int | None) -> int:
     if "-" in args.bundle:
         raise InputError("'-' (stdin) can only be used for a single bundle, not in a batch")
-    expected = _expected(args)
-    if any("nonce" in v for v in expected.values()):
-        raise InputError(
-            "--expect-checkout-nonce/--expect-payment-nonce cannot be used in a batch run: a "
-            "nonce belongs to one transaction; put it into each bundle's expected member"
-        )
-    for name in cliopts.BATCH_ONLY_ONE:
-        if getattr(args, name, None) is not None:
-            raise InputError(
-                f"--{name.replace('_', '-')} describes one transaction and cannot be used in a "
-                "batch run; verify that bundle on its own"
-            )
-    opts = cliopts.verifier_options(args)
+    cliopts.check_batch_options(args, "a batch run")
     if args.format == "html":
         _require_html()
     trusted = _trusted(args)
-    missing = [b for b in args.bundle if not Path(b).exists()]
-    if missing and len(missing) == len(args.bundle):
-        shown = ", ".join(missing[:5]) + (
-            f" and {len(missing) - 5} more" if len(missing) > 5 else ""
-        )
-        raise InputError(
-            f"nothing to verify: {shown} not found; check the path and the current directory"
-        )
+    cliopts.check_paths_exist(args.bundle, "verify")
     if args.out_dir and Path(args.out_dir).exists() and not Path(args.out_dir).is_dir():
         raise InputError(f"cannot use {args.out_dir} as output folder: it is a file")
     out_dir = Path(args.out_dir) if args.out_dir else None
-    items = batchmod.collect(args.bundle, args.recursive, args.out_dir)
+    items = batchmod.collect(args.bundle, args.recursive, args.out_dir, args.exclude)
     if not items:
         raise InputError(
             f"no .json files found in {', '.join(args.bundle)}"
             + ("" if args.recursive else "; add --recursive to look into subfolders")
         )
+    outputs = [("--out", args.out), ("--summary-csv", args.summary_csv)]
+    cliopts.check_outputs(outputs, args)
+    if out_dir is not None:
+        _check_report_targets(items, out_dir, REPORT_EXT[args.format], args)
     if out_dir is not None and not args.force:
         clash = batchmod.existing_reports(items, out_dir, REPORT_EXT[args.format])
         if clash:
@@ -321,18 +437,18 @@ def _verify_batch(args: argparse.Namespace, at: int | None) -> int:
                 f"--out-dir {args.out_dir} already holds {clash[0].name}{more}; use an empty "
                 "folder, or add --force to replace existing reports"
             )
-    command = _command_summary(args)
-
-    def run_one(bundle: Any) -> Report:
-        return verify_bundle(bundle, trusted_keys=trusted, skew=args.skew, at=at, **opts)
-
-    result = batchmod.run(
+    result = cliopts.run_batch(
+        args,
         items,
-        run_one,
-        lambda r: _render(r, args.format, command),
-        out_dir,
-        REPORT_EXT[args.format],
+        trusted,
+        link=args.link_payments,
+        out_dir=out_dir,
+        ext=REPORT_EXT[args.format],
+        render_factory=_report_renderer,
     )
+    # the files the run read as bundles (or could not read) are inputs no output may replace;
+    # a file that is plainly not a bundle, such as the summary of an earlier run, may be
+    cliopts.check_outputs(outputs, args, result.protected(items))
     if not result.rows:
         raise InputError(
             "no evidence bundles found (every .json file lacked bundle_version): "
@@ -439,7 +555,7 @@ def _check_receipt(name: str, path: str, text: str) -> tuple[Any, str, list[str]
 
 
 def _pack_keys(args: argparse.Namespace, imp: SampleImport | None) -> RoleKeys:
-    keys = collect_role_keys(_role_files(args))
+    keys = collect_role_keys(cliopts.role_files(args))
     if args.trusted_keys is not None:
         text = _read_text(args.trusted_keys, "trusted keys file")
         # validates and refuses private keys
@@ -608,6 +724,7 @@ def _pack_summary(
 
 def cmd_inspect(args: argparse.Namespace) -> int:
     """Run the ``inspect`` command."""
+    check_distinct([("--out", args.out)], [("input", args.input)])
     text = _read_text(args.input, "input")
     if not text.strip():
         where = "input on stdin" if args.input == "-" else f"input {args.input}"
@@ -639,10 +756,7 @@ def cmd_explain(args: argparse.Namespace) -> int:
 # ---------------------------------------------------------------------------------------- parser
 
 
-class _Parser(argparse.ArgumentParser):
-    def error(self, message: str) -> Any:  # one line, exit 2
-        self.exit(EXIT_USAGE, f"ap2-evidence: error: {message} (see --help)\n")
-
+_Parser = cliopts.Parser
 
 _LOOSE_HELP = (
     "text file holding the {} (UTF-8 or UTF-16 with BOM; surrounding whitespace is ignored)"
@@ -664,47 +778,23 @@ def _add_loose(p: argparse.ArgumentParser, suffix: str) -> None:
         )
 
 
-def _add_keys(
-    p: argparse.ArgumentParser | argparse._ArgumentGroup,
-    effect: str = "they take precedence over keys in the bundle",
-) -> None:
-    p.add_argument(
-        "--trusted-keys",
-        metavar="FILE",
-        help='keys you trust, as {"mandate_issuer": [JWK...], "merchant": [...], '
-        f'"payment_processor": [...]}}; {effect}',
-    )
-    for role, flag in ROLE_FLAGS.items():
-        p.add_argument(
-            flag,
-            dest=_ROLE_DEST[role],
-            action="append",
-            metavar="FILE",
-            help=f"public key of the {role.replace('_', ' ')} (repeatable): a JWK, a JWKS, a PEM "
-            "public key or a PEM X.509 certificate (its chain is not validated); EC P-256 only",
-        )
-
-
-def _add_expect(p: argparse.ArgumentParser, where: str) -> None:
-    for kind in ("checkout", "payment"):
-        for claim in ("aud", "nonce"):
-            p.add_argument(
-                f"--expect-{kind}-{claim}",
-                dest=f"expect_{kind}_{claim}",
-                metavar="VALUE",
-                help=f"the {claim} the closed {kind} mandate must carry ({where})",
-            )
+DESCRIPTION = """\
+Offline verifier for AP2 v0.2 payment evidence (mandates and receipts).
+'ap2-evidence COMMAND --help' describes each command."""
 
 
 def build_parser() -> argparse.ArgumentParser:
     """Build the argument parser."""
     parser = _Parser(
         prog="ap2-evidence",
-        description="Offline verifier for AP2 v0.2 payment evidence (mandates and receipts).",
-        epilog="Exit codes: 0 VERIFIED, 1 FAILED, 3 INCOMPLETE, 2 usage error or unreadable input.",
+        description=DESCRIPTION,
+        epilog=EXIT_CODES,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("--version", action="version", version=f"ap2-evidence {__version__}")
-    sub = parser.add_subparsers(dest="command", parser_class=_Parser)
+    sub = parser.add_subparsers(
+        dest="command", parser_class=_Parser, title="commands", metavar="COMMAND"
+    )
 
     fmt_help = (
         "output format (default: text); 'issue' is a short Markdown block to paste into a "
@@ -726,7 +816,7 @@ def build_parser() -> argparse.ArgumentParser:
         "  disclosure  an allowed-merchant entry is swapped after the mandate was issued\n"
         "  key         the closed payment mandate is signed by a key other than the one the "
         "user bound\n\n"
-        "Exit codes: 0 VERIFIED, 1 FAILED, 3 INCOMPLETE, 2 usage error.",
+        f"{_VERDICT_EXITS}, 2 usage error.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     demo.add_argument(
@@ -743,15 +833,31 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="FILE",
         help="also write the demo bundle to FILE (replaced if it exists)",
     )
+    demo.add_argument(
+        "--sample-folder",
+        metavar="DIR",
+        help=f"instead, write a sample evidence folder: {len(SAMPLE_FILES)} bundles signed with "
+        f"one set of throwaway keys in DIR/{SAMPLE_EVIDENCE} (good payments, copies, a checkout "
+        "paid twice, a payment over its limit, a missing receipt, a tampered file, a declined "
+        f"payment, a budget exceeded) and their keys in DIR/{SAMPLE_KEYS}, to try assess and "
+        "verify --link-payments on; nothing is verified",
+    )
+    demo.add_argument(
+        "--force",
+        action="store_true",
+        help="with --sample-folder: replace files of an earlier sample folder (without it, "
+        "nothing is written if any of the files exists)",
+    )
     demo.set_defaults(func=cmd_demo)
 
     ver = sub.add_parser(
         "verify",
-        help="verify an evidence bundle, loose token files, or many bundles",
+        help="check one payment's evidence (a bundle or token files), or a folder",
         description="Verify one evidence bundle, loose token files, or a batch of bundles. "
         "Several BUNDLE paths or a folder start a batch run: one summary line per bundle and "
         "the worst exit code over all of them (2 unreadable > 1 FAILED > 3 INCOMPLETE > 0).",
-        epilog="Exit codes: 0 VERIFIED, 1 FAILED, 3 INCOMPLETE, 2 usage error or unreadable input.",
+        epilog=f"{_VERDICT_EXITS}, 2 usage error or unreadable input.",
+        formatter_class=cliopts.HelpFormatter,
     )
     ver.add_argument(
         "bundle",
@@ -760,17 +866,9 @@ def build_parser() -> argparse.ArgumentParser:
         help="bundle JSON file, '-' for stdin, or a folder (all *.json bundles in it)",
     )
     _add_loose(ver, "; use instead of a bundle")
-    _add_keys(ver)
-    _add_expect(ver, "takes precedence over expected in the bundle")
-    ver.add_argument(
-        "--skew", type=int, default=300, metavar="SECONDS", help="clock skew (default 300)"
-    )
-    ver.add_argument(
-        "--at",
-        metavar="UNIX_TS|ISO8601",
-        help="also check that the mandates were valid at this time: Unix seconds, an RFC 3339 "
-        "date-time with time zone (2026-04-28T02:30:00Z) or a date (2026-04-28, midnight UTC)",
-    )
+    cliopts.add_keys(ver)
+    cliopts.add_expect(ver, "takes precedence over expected in the bundle")
+    cliopts.add_time(ver)
     ver.add_argument("--format", choices=FORMATS, default="text", help=fmt_help)
     ver.add_argument(
         "--out",
@@ -782,6 +880,7 @@ def build_parser() -> argparse.ArgumentParser:
     batch.add_argument(
         "--recursive", action="store_true", help="also look into subfolders of a folder"
     )
+    cliopts.add_exclude(batch)
     batch.add_argument(
         "--out-dir",
         metavar="DIR",
@@ -795,18 +894,22 @@ def build_parser() -> argparse.ArgumentParser:
         help="also write the summary table as CSV to FILE (replaced if it exists)",
     )
     batch.add_argument("--force", action="store_true", help="replace existing reports in --out-dir")
+    cliopts.add_linking(batch, default=False)
     ver.set_defaults(func=cmd_verify)
+
+    assessmod.add_parser(sub)
+    recordmod.add_parser(sub)
 
     pack = sub.add_parser(
         "pack",
-        help="assemble a bundle file from token files, key files or an AP2 sample temp-db",
+        help="assemble a bundle from token files, key files or an AP2 sample",
         description="Assemble an evidence bundle from loose pieces, so you never write bundle "
         "JSON by hand. Tokens are copied byte for byte (only surrounding whitespace is removed). "
         "Public keys are NOT put into the bundle unless you ask: they go to a separate "
         "trusted-keys file (--keys-out) that you pin at verify time.",
         epilog="Example: ap2-evidence pack --checkout-mandate chk.txt --payment-mandate pay.txt "
         "--issuer-key issuer.pem --merchant-key merchant.pem --keys-out keys.json --out "
-        "bundle.json",
+        f"bundle.json. {_TOOL_EXITS}",
     )
     pack.add_argument(
         "--out",
@@ -833,7 +936,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--payment", metavar="ID", help="with --from-ap2-sample-db: the pay_... chain to use"
     )
     keys = pack.add_argument_group("keys")
-    _add_keys(keys, "copied to --keys-out (or embedded with --embed-keys)")
+    cliopts.add_keys(keys, "copied to --keys-out (or embedded with --embed-keys)")
     keys.add_argument(
         "--keys-out",
         metavar="FILE",
@@ -846,12 +949,16 @@ def build_parser() -> argparse.ArgumentParser:
         help="also put the public keys into the bundle (they are then self-asserted: whoever "
         "holds the bundle can replace them)",
     )
-    _add_expect(pack, "stored in the bundle's expected member")
+    cliopts.add_expect(pack, "stored in the bundle's expected member")
     pack.add_argument("--note", metavar="TEXT", help="free text stored in the bundle")
     pack.set_defaults(func=cmd_pack)
 
     ins = sub.add_parser(
-        "inspect", help="decode a token, chain, receipt or bundle without judging it"
+        "inspect",
+        help="decode a token, chain, receipt or bundle without judging it",
+        description="Decode a token, a mandate chain, a receipt or a bundle and show what it "
+        "holds, without verifying anything.",
+        epilog=_TOOL_EXITS,
     )
     ins.add_argument("input", metavar="TOKEN_OR_BUNDLE_FILE", help="file, or '-' for stdin")
     ins.add_argument("--format", choices=("text", "json"), default="text", help="output format")
@@ -860,11 +967,15 @@ def build_parser() -> argparse.ArgumentParser:
 
     exp = sub.add_parser(
         "explain",
-        help="explain what a check ID (such as PM32) verifies",
+        help="explain what a check ID (such as PM32 or LK02) verifies",
         description="Explain one check: what it verifies, why it matters, whether it is "
-        "required, the worst status it can produce, and the upstream spec reference.",
+        "required, the worst status it can produce, and the upstream spec reference. The "
+        "checks across bundles (LK01-LK04) are listed separately.",
+        epilog=_TOOL_EXITS,
     )
-    exp.add_argument("check_id", nargs="?", metavar="CHECK_ID", help="for example PM32 or cr04")
+    exp.add_argument(
+        "check_id", nargs="?", metavar="CHECK_ID", help="for example PM32, cr04 or LK02"
+    )
     exp.add_argument("--list", action="store_true", help="list all checks")
     exp.set_defaults(func=cmd_explain)
     return parser

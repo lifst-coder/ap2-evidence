@@ -9,6 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+import columns
 import layout
 import page
 import pipeline
@@ -93,6 +94,10 @@ def check_results_and_page() -> list[str]:
     text = layout.PAGE.read_text(encoding="utf-8") if layout.PAGE.is_file() else ""
     if text != page.render(doc):
         problems.append(f"{Path(layout.PAGE).name} is stale relative to results.json")
+    for name, render in columns.RENDERERS.items():
+        path = layout.COLUMNS / f"{name}.json"
+        if not path.is_file() or load_json(path) != render(doc):
+            problems.append(f"columns/{name}.json is stale relative to results.json")
     return problems
 
 

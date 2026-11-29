@@ -6,12 +6,22 @@ import difflib
 import textwrap
 
 from .bundle import InputError
-from .checks import GROUPS, REGISTRY, CheckDef
+from .checks import (
+    CHECK_RESULTS,
+    GROUPS,
+    LINK_GROUP,
+    LINK_GROUP_TITLE,
+    LINK_REGISTRY,
+    REGISTRY,
+    CheckDef,
+    fix_for,
+    reason_text,
+)
 
 _WORST = {
     "FAIL": "FAIL - a failure makes the verdict FAILED",
     "WARN": "WARN - advisory only, never changes the verdict",
-    "SKIP": "SKIP - reports input this version cannot check",
+    "SKIP": "SKIP - reports input this tool does not check",
 }
 
 
@@ -22,10 +32,11 @@ def find(check_id: str) -> CheckDef:
         InputError: For an unknown ID, naming the closest known IDs.
     """
     key = check_id.strip().upper()
-    if key in REGISTRY:
-        return REGISTRY[key]
-    close = difflib.get_close_matches(key, list(REGISTRY), n=5, cutoff=0.5)
-    prefix = [i for i in REGISTRY if key[:2] and i.startswith(key[:2])][:5]
+    known = {**REGISTRY, **LINK_REGISTRY}
+    if key in known:
+        return known[key]
+    close = difflib.get_close_matches(key, list(known), n=5, cutoff=0.5)
+    prefix = [i for i in known if key[:2] and i.startswith(key[:2])][:5]
     hint = close or prefix
     tail = f"; closest: {', '.join(hint)}" if hint else ""
     shown = check_id if len(check_id) <= 20 else check_id[:20] + "..."
@@ -48,7 +59,7 @@ def render(d: CheckDef) -> str:
     else:
         req = "no - a SKIP does not change the verdict"
     lines = [f"{d.id}: {d.title}"]
-    lines += _field("Family", GROUPS.get(d.group, d.group))
+    lines += _field("Family", LINK_GROUP_TITLE if d.group == LINK_GROUP else GROUPS[d.group])
     lines += _field("What it checks", d.what)
     lines += _field("Purpose", d.why)
     lines += _field("Required", req)
@@ -64,6 +75,25 @@ def render(d: CheckDef) -> str:
         if d.required
         else []
     )
+    codes = CHECK_RESULTS.get(d.id, ())
+    if codes:
+        lines.append("  Results other than PASS (reason code, what it means, what to change):")
+        for code in codes:
+            rt = reason_text(d.id, code)
+            lines += textwrap.wrap(
+                f"{code}: {rt.plain if rt else '(no wording)'}",
+                width=100,
+                initial_indent="    - ",
+                subsequent_indent=" " * 6,
+            )
+            fx = fix_for(d.id, code)
+            if fx is not None:
+                lines += textwrap.wrap(
+                    f"What to change: {fx.change} Who: {fx.who}.",
+                    width=100,
+                    initial_indent=" " * 6,
+                    subsequent_indent=" " * 6,
+                )
     return "\n".join(lines) + "\n"
 
 
@@ -77,5 +107,12 @@ def render_list() -> str:
                 req = "required" if d.required else "optional"
                 lines.append(f"  {d.id:<5} {req:<8} worst {d.worst:<4}  {d.title}")
         lines.append("")
-    lines.append(f"{len(REGISTRY)} checks. 'ap2-evidence explain ID' shows one in full.")
+    lines.append(f"{LINK_GROUP_TITLE}, only when the bundles of a run are read together:")
+    for d in LINK_REGISTRY.values():
+        lines.append(f"  {d.id:<5} {'optional':<8} worst {d.worst:<4}  {d.title}")
+    lines.append("")
+    lines.append(
+        f"{len(REGISTRY)} checks, plus {len(LINK_REGISTRY)} across bundles. "
+        "'ap2-evidence explain ID' shows one in full."
+    )
     return "\n".join(lines) + "\n"

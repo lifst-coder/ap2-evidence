@@ -44,7 +44,16 @@ from .jose import (
     sha256_hex,
     verify_es256,
 )
-from .report import FAIL, PASS, SKIP, WARN, CheckResult, Report
+from .report import (
+    FAIL,
+    PASS,
+    REFERENCE_PROSE,
+    REFERENCE_SDK,
+    SKIP,
+    WARN,
+    CheckResult,
+    Report,
+)
 from .sdjwt import (
     Resolution,
     SdJwtError,
@@ -414,8 +423,8 @@ class _Verifier:
             if "x5c" in jws.header:
                 reason = "x5c_unsupported"
                 detail += (
-                    " The header carries an x5c certificate chain; x5c chain validation is not "
-                    "supported in 0.1."
+                    " The header carries an x5c certificate chain; this tool does not validate "
+                    "x5c chains."
                 )
             self.put(
                 cid,
@@ -989,7 +998,7 @@ class _Verifier:
         if alg == "none":
             why = "'none' means the token is unsigned"
         elif alg == "EdDSA":
-            why = "EdDSA is deterministic and this version supports ES256 only"
+            why = "EdDSA is deterministic and this tool supports ES256 only"
         elif isinstance(alg, str) and alg.startswith("HS"):
             why = "HMAC uses a shared secret, so it cannot prove who signed"
         self.put(
@@ -1905,7 +1914,7 @@ class _Verifier:
                 "CM30",
                 FAIL,
                 f"checkout_jwt alg is {q(jws.alg, 40)}; it must be a non-deterministic signature "
-                "and this version accepts ES256 only",
+                "and this tool accepts ES256 only",
                 reason="alg_not_allowed",
                 expected="ES256",
                 actual=jws.alg,
@@ -2962,6 +2971,7 @@ class _Verifier:
                 "reference equals SHA-256 of the closed mandate's issuer-signed JWT (the upstream "
                 "SDK form, mandate.py get_closed_mandate_jwt)",
             )
+            self.results[cid].reference_form = REFERENCE_SDK
             return
         if ref in prose:
             self.put(
@@ -2971,6 +2981,7 @@ class _Verifier:
                 "(the prose form, 'calculated in the same manner as sd_hash'); the upstream SDK "
                 "would have produced the issuer-JWT-only form",
             )
+            self.results[cid].reference_form = REFERENCE_PROSE
             return
         other = []
         if ch.n == 2:
@@ -3454,6 +3465,8 @@ def verify_bundle(
         .replace(microsecond=0)
         .isoformat()
         .replace("+00:00", "Z"),
+        # missing exactly as B02 counts it: absent or null, and not unreadable (B01)
+        present={m: b.get(m) is not None or m in v.member_error for m in ARTIFACTS},
     )
     try:
         report.conclusion = build_conclusion(v, report)

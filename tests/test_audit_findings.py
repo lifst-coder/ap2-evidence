@@ -77,14 +77,16 @@ def test_dos_audit_input_is_too_large_and_fast() -> None:
 
 def test_dos_accepted_sizes_still_evaluated() -> None:
     r = verify(_li_bundle(400, 400))
-    assert r.check("CM35").status == "PASS"
+    # evaluated (not too_large); the empty requirements make it the wildcard warning
+    assert (r.check("CM35").status, r.check("CM35").reason) == ("WARN", "empty_acceptable_items")
 
 
 def test_dos_too_many_line_item_constraints() -> None:
     r = verify(_li_bundle(2, 2, C.MAX_LINE_ITEM_CONSTRAINTS + 1))
     cm35 = r.check("CM35")
     assert cm35.status == "SKIP" and cm35.required and cm35.reason == "too_large"
-    assert verify(_li_bundle(2, 2, C.MAX_LINE_ITEM_CONSTRAINTS)).check("CM35").status == "PASS"
+    at_limit = verify(_li_bundle(2, 2, C.MAX_LINE_ITEM_CONSTRAINTS)).check("CM35")
+    assert (at_limit.status, at_limit.reason) == ("WARN", "empty_acceptable_items")
 
 
 def _cart(n: int, qty: int = 1) -> list[dict[str, Any]]:

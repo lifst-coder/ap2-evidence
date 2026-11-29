@@ -1,0 +1,193 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/lifst-coder/ap2-evidence/schemas/record.schema.json",
+  "title": "ap2-evidence verification record statement (record_version ap2-evidence-record/2)",
+  "description": "The JSON statement that 'ap2-evidence record make' signs (the payload of the compact JWS, serialised as canonical JSON ap2-evidence-c14n/1). See docs/verification-record.md. Beyond this schema, 'record check' requires that result.summary counts the statuses in result.checks, that result.exit_code is the exit code of result.verdict, that result.verdict is FAILED exactly when a check FAILed and INCOMPLETE only when a check was skipped, that result.key_trust is pinned or mixed only when a key is listed in trusted_keys.keys, and that no check or file is listed twice.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["record_version", "tool", "ap2", "verified_at", "time_source", "bundle", "trusted_keys", "options", "result", "report", "files", "signer", "scope"],
+  "properties": {
+    "record_version": {"const": "ap2-evidence-record/2"},
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {
+        "name": {"const": "ap2-evidence"},
+        "version": {"$ref": "#/$defs/version"}
+      }
+    },
+    "ap2": {
+      "description": "The AP2 version and the upstream commit this tool version was written against.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "upstream_repository", "upstream_commit"],
+      "properties": {
+        "version": {"$ref": "#/$defs/version"},
+        "upstream_repository": {"type": "string", "maxLength": 200},
+        "upstream_commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"}
+      }
+    },
+    "verified_at": {
+      "description": "When the verification ran, by the signing computer's own clock (UTC, seconds). Not an independent timestamp.",
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+    },
+    "time_source": {"const": "signer_clock"},
+    "bundle": {
+      "description": "The bundle file exactly as read: SHA-256 (lowercase hex) of its bytes and its size in bytes.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sha256", "size"],
+      "properties": {
+        "sha256": {"$ref": "#/$defs/sha256"},
+        "size": {"type": "integer", "minimum": 0}
+      }
+    },
+    "trusted_keys": {
+      "description": "The pinned keys (from --trusted-keys and the role flags), sorted by role then thumbprint, without duplicates.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file_sha256", "keys"],
+      "properties": {
+        "file_sha256": {"description": "SHA-256 of the --trusted-keys file as read, or null if none was given.", "oneOf": [{"$ref": "#/$defs/sha256"}, {"type": "null"}]},
+        "keys": {
+          "type": "array",
+          "maxItems": 192,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["role", "kid", "thumbprint"],
+            "properties": {
+              "role": {"enum": ["mandate_issuer", "merchant", "payment_processor"]},
+              "kid": {"oneOf": [{"type": "string", "maxLength": 4096}, {"type": "null"}]},
+              "thumbprint": {"$ref": "#/$defs/thumbprint"}
+            }
+          }
+        }
+      }
+    },
+    "options": {
+      "description": "Every option that changes the result, exactly as passed to verify_bundle.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["skew_seconds", "at", "require_pinned", "expected", "history"],
+      "properties": {
+        "skew_seconds": {"type": "integer", "minimum": 0},
+        "at": {"description": "--at as Unix seconds, or null.", "oneOf": [{"type": "integer"}, {"type": "null"}]},
+        "require_pinned": {"type": "boolean"},
+        "expected": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "checkout": {"$ref": "#/$defs/aud_nonce"},
+            "payment": {"$ref": "#/$defs/aud_nonce"},
+            "agent_key": {"description": "The public JWK given with --expect-agent-key.", "type": "object"},
+            "checkout_id": {"type": "string", "minLength": 1, "maxLength": 4096},
+            "merchant_id": {"type": "string", "minLength": 1, "maxLength": 4096},
+            "total": {"$ref": "#/$defs/amount"},
+            "require_constraints": {"type": "array", "maxItems": 64, "items": {"type": "string", "maxLength": 64}}
+          }
+        },
+        "history": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "prior_total": {"$ref": "#/$defs/amount"},
+            "prior_uses": {"type": "integer", "minimum": 0}
+          }
+        }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["verdict", "outcome", "key_trust", "exit_code", "summary", "checks"],
+      "properties": {
+        "verdict": {"enum": ["VERIFIED", "FAILED", "INCOMPLETE"]},
+        "outcome": {"enum": ["success", "declined", "conflicting", "unknown"]},
+        "key_trust": {"enum": ["pinned", "bundle", "mixed", "none"]},
+        "exit_code": {"enum": [0, 1, 3]},
+        "summary": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["pass", "fail", "warn", "skip"],
+          "properties": {
+            "pass": {"type": "integer", "minimum": 0},
+            "fail": {"type": "integer", "minimum": 0},
+            "warn": {"type": "integer", "minimum": 0},
+            "skip": {"type": "integer", "minimum": 0}
+          }
+        },
+        "checks": {
+          "description": "Every check in report order: id, status and reason code (null for most PASS results).",
+          "type": "array",
+          "maxItems": 1000,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "status", "reason"],
+            "properties": {
+              "id": {"type": "string", "pattern": "^[A-Z]{1,4}[0-9]{2}$"},
+              "status": {"enum": ["PASS", "FAIL", "WARN", "SKIP"]},
+              "reason": {"oneOf": [{"type": "string", "pattern": "^[a-z0-9_]{1,64}$"}, {"type": "null"}]}
+            }
+          }
+        }
+      }
+    },
+    "report": {
+      "description": "SHA-256 of the canonical JSON (ap2-evidence-c14n/1) of the JSON report with the omitted members removed.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sha256", "canonicalisation", "omitted_members", "schema_version"],
+      "properties": {
+        "sha256": {"$ref": "#/$defs/sha256"},
+        "canonicalisation": {"const": "ap2-evidence-c14n/1"},
+        "omitted_members": {"type": "array", "maxItems": 8, "items": {"type": "string", "maxLength": 64}},
+        "schema_version": {"$ref": "#/$defs/version"}
+      }
+    },
+    "files": {
+      "description": "The files 'record make' writes into an archive besides the record, the bundle and the --trusted-keys file (which bundle and trusted_keys cover): name, SHA-256 of the exact bytes written, and size. pinned-keys.json is listed only when keys were pinned.",
+      "type": "array",
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "sha256", "size"],
+        "properties": {
+          "name": {"enum": ["pinned-keys.json", "report.json", "report.html"]},
+          "sha256": {"$ref": "#/$defs/sha256"},
+          "size": {"type": "integer", "minimum": 0}
+        }
+      }
+    },
+    "signer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["thumbprint"],
+      "properties": {"thumbprint": {"$ref": "#/$defs/thumbprint", "description": "RFC 7638 thumbprint of the jwk in the JWS header."}}
+    },
+    "scope": {"type": "string", "maxLength": 2000}
+  },
+  "$defs": {
+    "version": {"type": "string", "pattern": "^[0-9A-Za-z.+_-]{1,40}$"},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "thumbprint": {"type": "string", "pattern": "^[A-Za-z0-9_-]{43}$"},
+    "amount": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["amount", "currency"],
+      "properties": {
+        "amount": {"type": "integer", "minimum": 0},
+        "currency": {"type": "string", "pattern": "^[A-Z]{3}$"}
+      }
+    },
+    "aud_nonce": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"aud": {"type": "string"}, "nonce": {"type": "string"}}
+    }
+  }
+}

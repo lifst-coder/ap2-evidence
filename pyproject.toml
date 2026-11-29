@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "ap2-evidence"
-version = "0.1.0"
+version = "0.2.0.dev0"
 description = "Offline verifier for AP2 v0.2 payment evidence: mandate chains, receipts and the hash bindings between them."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -46,18 +46,25 @@ Issues = "https://github.com/lifst-coder/ap2-evidence/issues"
 packages = ["src/ap2_evidence"]
 
 [tool.hatch.build.targets.sdist]
+# Anchored at the project root ("/..."), so that copies in nested folders (for example local
+# git worktrees) are never picked up.
 include = [
-    "src/",
-    "tests/",
-    "docs/",
-    "examples/",
-    "tools/",
-    "pyproject.toml",
-    "README.md",
-    "CHANGELOG.md",
-    "LICENSE",
-    "NOTICE",
+    "/src/",
+    "/tests/",
+    "/docs/",
+    "/examples/",
+    "/tools/",
+    "/pyproject.toml",
+    "/README.md",
+    "/CHANGELOG.md",
+    "/CONTRIBUTING.md",
+    "/SECURITY.md",
+    "/action.yml",
+    "/.github/",
+    "/LICENSE",
+    "/NOTICE",
 ]
+exclude = ["/.claude/", "__pycache__/"]
 
 [tool.ruff]
 line-length = 100

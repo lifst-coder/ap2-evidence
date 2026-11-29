@@ -452,8 +452,9 @@ def eval_line_items(
     Every unit in the checkout must be assigned to a requirement whose revealed
     ``acceptable_items`` contain the item's id, without exceeding any
     requirement's ``quantity``. A literally empty ``acceptable_items`` array is
-    a wildcard (upstream SDK); an array whose entries are all undisclosed
-    matches nothing. If a requirement is not fully used the result is WARN,
+    a wildcard (upstream SDK), and the result is then WARN ``empty_acceptable_items``
+    because the specification text does not define an empty list; an array whose entries are
+    all undisclosed matches nothing. If a requirement is not fully used the result is WARN,
     because the prose spec (but not the SDK) requires that.
 
     Requirements with the same acceptable set are merged (which leaves the maximum
@@ -489,6 +490,7 @@ def eval_line_items(
     req_ids: list[str] = []
     req_sets: list[set[str] | None] = []  # None = wildcard
     req_qty: list[int] = []
+    req_hidden: list[int] = []  # undisclosed entries of each requirement's acceptable_items
     for n, req in enumerate(reqs, start=1):
         if not isinstance(req, dict):
             return Outcome(
@@ -517,6 +519,7 @@ def eval_line_items(
             )
         req_ids.append(u(req.get("id", f"#{n}"), 60))
         req_qty.append(qty)
+        req_hidden.append(hidden)
     cart: dict[str, int] = {}
     for n, li in enumerate(line_items, start=1):
         item = li.get("item") if isinstance(li, dict) else None
@@ -542,14 +545,40 @@ def eval_line_items(
     unmatched = [] if wildcard else [s for s in cart if s not in accepted]
     summary = _some(f"{u(k, 60)} x{v}" for k, v in cart.items())
     if unmatched:
+        hidden_total = sum(req_hidden)
+        allowed = "items from: " + _some(
+            (f"{rid}: {show(s)}" for rid, s in zip(req_ids, req_sets, strict=True)), sep="; "
+        )
+        items = _some(u(s, 60) for s in unmatched)
+        if not accepted and hidden_total:
+            # nothing revealed at all: the bundle cannot show any item to be allowed
+            return Outcome(
+                "FAIL",
+                f"no requirement reveals any of its acceptable_items{_hidden_note(hidden_total)}, "
+                f"so the checkout item(s) {items} cannot be shown to be allowed",
+                allowed,
+                "checkout items: " + summary,
+                reason="none_revealed",
+            )
+        if hidden_total:
+            withheld = _some(
+                f"{rid} ({h})" for rid, h in zip(req_ids, req_hidden, strict=True) if h
+            )
+            return Outcome(
+                "FAIL",
+                f"checkout item(s) not in any requirement's revealed acceptable_items: {items}; "
+                f"requirement(s) {withheld} have acceptable items that are not shown in this "
+                "bundle, and the item may be one of them, so the bundle cannot show it to be "
+                "allowed" + _hidden_note(hidden_total),
+                allowed,
+                "checkout items: " + summary,
+                reason="item_not_revealed",
+            )
         return Outcome(
             "FAIL",
-            "checkout item(s) not in any requirement's revealed acceptable_items: "
-            + _some(u(s, 60) for s in unmatched),
-            "items from: "
-            + _some(
-                (f"{rid}: {show(s)}" for rid, s in zip(req_ids, req_sets, strict=True)), sep="; "
-            ),
+            "checkout item(s) not in any requirement's acceptable_items (all of them are shown "
+            "in this bundle): " + items,
+            allowed,
             "checkout items: " + summary,
             reason="item_not_acceptable",
         )
@@ -599,8 +628,10 @@ def eval_line_items(
         )
     wild = [rid for rid, s in zip(req_ids, req_sets, strict=True) if s is None]
     note = (
-        f"; requirement(s) {', '.join(wild)} have an empty acceptable_items array, treated as "
-        "'any item' like the upstream SDK"
+        f"; requirement(s) {', '.join(wild)} have an empty acceptable_items array with nothing "
+        "withheld, read as 'any item' as the upstream SDK reads it (max_flow_helper.py), which "
+        "also means that no checkout item is rejected as not allowed under this constraint; the "
+        "specification text does not define an empty list"
         if wild
         else ""
     )
@@ -613,10 +644,16 @@ def eval_line_items(
             f"present{note}",
             reason="requirement_unfilled",
         )
+    if wild:
+        return Outcome(
+            "WARN",
+            f"all {total_cart} checkout unit(s) ({summary}) are assigned to requirements "
+            f"({limits}){note}",
+            reason="empty_acceptable_items",
+        )
     return Outcome(
         "PASS",
-        f"all {total_cart} checkout unit(s) ({summary}) are assigned to requirements "
-        f"({limits}){note}",
+        f"all {total_cart} checkout unit(s) ({summary}) are assigned to requirements ({limits})",
     )
 
 

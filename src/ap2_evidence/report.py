@@ -28,6 +28,8 @@ from .checks import (
     EXPECT_OPTIONS,
     GROUPS,
     KEY_OPTIONS,
+    LINK_CANNOT_SHOW,
+    LINK_MEANINGS,
     REGISTRY,
     generic_action,
     reason_text,
@@ -44,6 +46,9 @@ FAILED = "FAILED"
 INCOMPLETE = "INCOMPLETE"
 
 REPORT_SCHEMA_VERSION = "1"
+
+DEFAULT_SKEW = 300
+"""Clock skew (seconds) allowed by default; a report states the tolerance when it differs."""
 
 ISSUE_MAX_CHARS = 60_000
 """Upper bound for ``--format issue`` (GitHub allows 65,536 characters per issue body)."""
@@ -70,8 +75,8 @@ LIMITS: list[str] = [
     "mandate makes the verdict INCOMPLETE until the mandate is supplied with all disclosures "
     "as issued.",
     "Revocation and status of mandates or keys are not checked.",
-    "x5c certificate chains are not validated in 0.1; a root token that relies on x5c is "
-    "reported as not verified unless a key is supplied directly.",
+    "x5c certificate chains are not validated; a root token that relies on x5c is reported as "
+    "not verified unless a key is supplied directly.",
     "Cumulative budgets and recurrence limits need the history of all payments under an open "
     "mandate; one bundle only shows one payment.",
     "Whether goods were delivered, refunds, chargebacks and anything after the receipts are "
@@ -103,6 +108,13 @@ RECEIPT_GATE = ("02", "03", "04", "06")
 prefix) passed: its signature, required fields, reference and time checks. The issuer
 plausibility check (07) is a warning only: a receipt's ``iss`` is self-declared, and what
 matters is which key signed it."""
+
+REFERENCE_SDK = "sdk"
+"""``reference_form`` of a receipt reference that hashes the closed mandate's issuer-signed JWT
+only, as the upstream SDK computes it."""
+REFERENCE_PROSE = "prose"
+"""``reference_form`` of a receipt reference that hashes the closed mandate segment with its
+disclosures, as the specification prose describes it."""
 
 ARTIFACT_PARTIES: dict[str, tuple[str, str]] = {
     "checkout_mandate": ("the checkout mandate", "the agent provider"),
@@ -184,10 +196,16 @@ class CheckResult:
     blocked_by: str | None = None
     key_provenance: str | None = None
     reason: str | None = None
+    reference_form: str | None = None
+    """CR04 / PR04 when they pass: which accepted form the receipt ``reference`` has,
+    :data:`REFERENCE_SDK` or :data:`REFERENCE_PROSE`; None otherwise (then not in the JSON)."""
 
     def to_dict(self) -> dict[str, Any]:
-        """Return the JSON form of this result."""
-        return asdict(self)
+        """Return the JSON form of this result (``reference_form`` only when it is set)."""
+        out = asdict(self)
+        if out["reference_form"] is None:
+            del out["reference_form"]
+        return out
 
 
 def _join(items: list[str]) -> str:
@@ -211,7 +229,7 @@ def plain_text(c: CheckResult, report: Report | None = None) -> str:
     if report is not None and c.id in report.plain_overrides:
         return report.plain_overrides[c.id]
     if c.id == "B02" and c.reason == "missing_artifact" and report is not None:
-        names = [n for m, (n, _p) in ARTIFACT_PARTIES.items() if report.inputs.get(m) is None]
+        names = [ARTIFACT_PARTIES[m][0] for m in report.missing_artifacts()]
         if names:
             verb = "is" if len(names) == 1 else "are"
             text = f"{_join(names)} {verb} not in the bundle."
@@ -281,13 +299,33 @@ class Report:
     """Check ID -> what the reader can do, naming command-line options (not in JSON)."""
     source_sha256: str | None = None
     """SHA-256 (hex) of the input file, if the caller computed it (shown in the HTML footer)."""
+    link_checks: list[CheckResult] = field(default_factory=list)
+    """Results of the checks across bundles (LK*), set only by a ``--link-payments`` run."""
+    linked: dict[str, Any] | None = None
+    """What the ``--link-payments`` run found about this bundle (None: verified alone)."""
+    present: dict[str, bool] | None = None
+    """Artifact member -> whether the bundle holds it (set by ``verify_bundle``; not in JSON).
+
+    Unlike :attr:`inputs`, which is None both for a missing document and for an unsigned
+    receipt kept as a JSON object, this tells the two apart: a member is missing exactly when
+    B02 counts it as missing."""
+
+    def missing_artifacts(self) -> list[str]:
+        """The artifact members that are not in the bundle, in bundle order."""
+        if self.present is not None:
+            return [m for m in ARTIFACT_PARTIES if not self.present.get(m, False)]
+        return [m for m in ARTIFACT_PARTIES if self.inputs.get(m) is None]
 
     @property
     def verdict(self) -> str:
-        """FAILED if any FAIL, else INCOMPLETE if a required check is SKIP, else VERIFIED."""
-        if any(c.status == FAIL for c in self.checks):
+        """FAILED if any FAIL, else INCOMPLETE if a required check is SKIP, else VERIFIED.
+
+        The checks across bundles (:attr:`link_checks`) count too; they are never required.
+        """
+        checks = self.checks + self.link_checks
+        if any(c.status == FAIL for c in checks):
             return FAILED
-        if any(c.status == SKIP and c.required for c in self.checks):
+        if any(c.status == SKIP and c.required for c in checks):
             return INCOMPLETE
         return VERIFIED
 
@@ -448,9 +486,40 @@ class Report:
             )
         return " ".join(parts)
 
-    def summary(self) -> dict[str, int]:
-        """Count results per status."""
-        return {s.lower(): sum(1 for c in self.checks if c.status == s) for s in STATUSES}
+    def summary(self, *, linked: bool = False) -> dict[str, int]:
+        """Count results per status.
+
+        These are the single-bundle checks, plus with ``linked`` the checks across bundles
+        (:attr:`link_checks`, empty unless the run used --link-payments).
+        """
+        checks = self.checks + (self.link_checks if linked else [])
+        return {s.lower(): sum(1 for c in checks if c.status == s) for s in STATUSES}
+
+    def link_summary(self) -> dict[str, int]:
+        """Count the results of the checks across bundles per status."""
+        return {s.lower(): sum(1 for c in self.link_checks if c.status == s) for s in STATUSES}
+
+    def counts_line(self) -> str:
+        """The ``Checks:`` line; with checks across bundles it says what each count covers."""
+        s = self.summary()
+        text = f"pass {s['pass']}, fail {s['fail']}, warn {s['warn']}, skip {s['skip']}"
+        if self.linked is None:
+            return text
+        k = self.link_summary()
+        return (
+            f"{text} (checks of this bundle alone); checks across bundles: pass {k['pass']}, "
+            f"fail {k['fail']}, warn {k['warn']}, skip {k['skip']}"
+        )
+
+    def skew_line(self) -> str | None:
+        """'Clock skew allowed: N seconds ...' when the run did not use the default, else None."""
+        skew = self.options.get("skew_seconds")
+        if not isinstance(skew, int) or skew == DEFAULT_SKEW:
+            return None
+        return (
+            f"Clock skew allowed: {skew} seconds (the default is {DEFAULT_SKEW}); the order of "
+            "events was checked with this tolerance."
+        )
 
     def check(self, check_id: str) -> CheckResult:
         """Return the result for ``check_id``."""
@@ -543,15 +612,42 @@ class Report:
         return self.finding or default_finding(self)
 
     def effective_meaning(self) -> str:
-        """:attr:`meaning`, or a generic one derived from the checks."""
+        """:attr:`meaning`, or a generic one derived from the checks.
+
+        When a check across bundles FAILED (``--link-payments``), the meaning is the one of
+        that check's reason code (:data:`~ap2_evidence.checks.LINK_MEANINGS`), so that it says
+        what the set shows and nothing more.
+        """
+        fails = [c for c in self.link_checks if c.status == FAIL]
+        if self.linked is not None and fails:
+            return link_meaning(fails)
         return self.meaning or default_meaning(self)
 
     def effective_next_steps(self) -> list[str]:
-        """:attr:`next_steps`, or the list derived from the checks."""
-        return list(self.next_steps) or derive_next_steps(self)
+        """:attr:`next_steps`, or the list derived from the checks.
+
+        The steps of failed checks across bundles come first, those of their warnings last
+        (a warning's step is listed once even when the ledger already put it). The "nothing more is
+        needed" step is kept only for a VERIFIED bundle with no other step: it never follows a
+        FAILED or INCOMPLETE verdict, whatever made it so.
+        """
+        steps = list(self.next_steps) or derive_next_steps(self)
+        if self.linked is not None:
+            first = [action_text(c, self) for c in self.link_checks if c.status == FAIL]
+            last = [action_text(c, self) for c in self.link_checks if c.status == WARN]
+            steps = _dedupe(first + steps + last)
+        if self.verdict != VERIFIED or len(steps) > 1:
+            steps = [s for s in steps if s != NOTHING_MORE]
+        return steps or [NOT_DONE_STEP]
 
     def to_dict(self) -> dict[str, Any]:
         """Return the JSON form (validates against ``schemas/report.schema.json``)."""
+        out = self._to_dict()
+        if self.linked is not None:
+            out["linked"] = {**self.linked, "checks": [c.to_dict() for c in self.link_checks]}
+        return out
+
+    def _to_dict(self) -> dict[str, Any]:
         return {
             "schema_version": REPORT_SCHEMA_VERSION,
             "tool": {"name": "ap2-evidence", "version": __version__},
@@ -641,7 +737,7 @@ def undermines(report: Report) -> str | None:
     out: list[str] = []
     claims: list[str] = []
     for c in report.primary_failures():
-        text = _undermines_one(c, status)
+        text = undermines_one(c, status)
         if text and text.startswith(_AGENT_SIGNED):
             claim = text[len(_AGENT_SIGNED) :].rstrip(".")
             if claim not in claims:
@@ -660,7 +756,7 @@ _AGENT_SIGNED = (
 )
 
 
-def _undermines_one(c: CheckResult, status: dict[str, str]) -> str | None:
+def undermines_one(c: CheckResult, status: dict[str, str]) -> str | None:
     """Whose claim one primary failure undermines, or None."""
     prefix = c.id[:2]
     if c.id in HISTORY_CHECKS:
@@ -690,11 +786,15 @@ def _undermines_one(c: CheckResult, status: dict[str, str]) -> str | None:
             "merchant's checkout asked for."
         )
     if c.reason in _ALTERED:
-        return "Whoever supplied this file supplied altered evidence."
+        return (
+            "This file's content does not match what was signed: it was changed after signing, "
+            "whether on purpose, by a program that rewrote it, or by damage in storage."
+        )
     if c.reason in ("binding_mismatch", "hash_mismatch"):
         return (
             "The documents in this file do not belong together, or one of them was changed "
-            "after it was signed; whoever supplied the file should explain why."
+            "after it was signed (on purpose, by a program that rewrote it, or by damage in "
+            "storage); the copies the parties kept can show which."
         )
     if c.id in ("PM30", "PM31") and c.reason in (
         "reference_mismatch",
@@ -829,9 +929,9 @@ def derive_next_steps(report: Report) -> list[str]:
         if c.status != SKIP or not c.required or c.blocked_by:
             continue
         if c.id == "B02" and c.reason == "missing_artifact":
-            for member, (name, party) in ARTIFACT_PARTIES.items():
-                if report.inputs.get(member) is None:
-                    steps.append(f"Ask {party} for {name}.")
+            for member in report.missing_artifacts():
+                name, party = ARTIFACT_PARTIES[member]
+                steps.append(f"Ask {party} for {name}.")
             continue
         if c.reason in _KEY_REASONS:
             role = SIGNATURE_ROLES.get(c.id)
@@ -848,7 +948,7 @@ def derive_next_steps(report: Report) -> list[str]:
                 kind = "payment" if c.id == "PR05" else "checkout"
                 if report.outcome == "conflicting" or not report.receipt_counts(kind):
                     # Only a decline in a receipt that counts says this; disagreeing receipts
-                    # get their own step (describe._receipt_steps).
+                    # get their own step (describe.receipt_steps).
                     continue
             if c.id in report.action_overrides:
                 steps.append(report.action_overrides[c.id])
@@ -868,7 +968,24 @@ NOTHING_MORE = (
     "Nothing more is needed for what this tool checks; see the limits section for what it does "
     "not check."
 )
-"""The only next step when there is nothing to ask anyone (never shown next to another step)."""
+"""The only next step when there is nothing to ask anyone (never shown next to another step,
+and never for a verdict other than VERIFIED)."""
+
+NOT_DONE_STEP = (
+    "Read the checks that failed or could not be done, listed below, and ask the party each one "
+    "names."
+)
+"""The fallback next step of a FAILED or INCOMPLETE report that has no specific step."""
+
+
+def link_meaning(fails: list[CheckResult]) -> str:
+    """'What this means' for a bundle that a check across bundles made FAILED."""
+    out: list[str] = []
+    for c in fails:
+        text = LINK_MEANINGS.get((c.id, c.reason or "")) or LINK_MEANINGS[("", "")]
+        if text not in out:
+            out.append(text)
+    return " ".join(out) + " " + LINK_CANNOT_SHOW
 
 
 # --------------------------------------------------------------------------- helpers
@@ -1328,6 +1445,87 @@ def _ascii_marks(text: str) -> str:
     return text.replace(ELLIPSIS, "...")
 
 
+LINK_HEADING = "Across bundles (read together with --link-payments)"
+
+_SECTIONS = ("broken", "nv", "evidence", "all", "limits", "glossary")
+
+
+def section_numbers(r: Report) -> dict[str, int]:
+    """Section numbers of the text and Markdown report.
+
+    1 is the conclusion. A report of a ``--link-payments`` run has the section across bundles
+    as number 2, right after the conclusion it changes; the other sections follow.
+    """
+    out = {"conclusion": 1}
+    k = 2
+    if r.linked is not None:
+        out["link"] = k
+        k += 1
+    for name in _SECTIONS:
+        out[name] = k
+        k += 1
+    return out
+
+
+def broken_heading(r: Report, n_fails: int) -> str:
+    """'Broken links (N)'; with checks across bundles it says that it covers this bundle alone."""
+    if r.linked is None:
+        return f"Broken links ({n_fails})"
+    return f"Broken links in this bundle alone ({n_fails})"
+
+
+def no_broken_text(r: Report, numbered: bool = True) -> str:
+    """What the broken-links section says when no single-bundle check FAILED."""
+    if any(c.status == FAIL for c in r.link_checks):
+        where = f"section {section_numbers(r)['link']}" if numbered else "'Across bundles' above"
+        return (
+            "None in this bundle alone. The bundle is FAILED because of a check across bundles "
+            f"({where})."
+        )
+    return "None."
+
+
+def link_section(r: Report) -> list[tuple[int, str, str]]:
+    """The ``--link-payments`` section as ``(indent, mark, text)`` lines; empty when not linked.
+
+    ``mark`` is a status (``PASS`` ...) for a check's title line, else ``""``.
+    """
+    if r.linked is None:
+        return []
+    ln = r.linked
+    alone = ln.get("verdict_alone")
+    s = {st.lower(): sum(1 for c in r.link_checks if c.status == st) for st in STATUSES}
+    out: list[tuple[int, str, str]] = [
+        (
+            0,
+            "",
+            "This section comes from reading all bundles of this batch run together. Taken "
+            f"alone, this bundle is {alone}; read with the others, it is {r.verdict}. Checks "
+            "across "
+            f"bundles: pass {s['pass']}, fail {s['fail']}, warn {s['warn']}, skip {s['skip']}.",
+        )
+    ]
+    related = ln.get("related") or []
+    if related:
+        out.append((0, "", "Other files involved:"))
+        for rel in related:
+            out.append((1, "", f"- {rel['file']}: {', '.join(rel['relations'])}"))
+        if ln.get("related_omitted"):
+            out.append((1, "", f"- and {ln['related_omitted']} more files (not listed)"))
+    else:
+        out.append((0, "", "No other file of this run shares a mandate or a checkout with it."))
+    for c in r.link_checks:
+        out.append((0, c.status, f"{c.id} {c.title}"))
+        if c.status in (FAIL, WARN):
+            out.append((1, "", plain_text(c, r)))
+        out.append((1, "", f"Detail: {c.detail}"))
+        if c.status in (FAIL, WARN):
+            out.append((1, "", f"What to do: {action_text(c, r)}"))
+        if c.reason:
+            out.append((1, "", f"Reason code: {c.reason}"))
+    return out
+
+
 class _TextRenderer:
     WIDTH = 100
     BODY = 2  # every body line is indented by at least this much
@@ -1372,11 +1570,13 @@ class _TextRenderer:
         r = self.r
         title = f"AP2 evidence report (ap2-evidence {__version__}, AP2 v0.2)"
         self.out += [title, "=" * len(title)]
-        s = r.summary()
         self.out.append(f"VERDICT: {r.verdict_label} ({r.key_trust_text()})")
-        self.out.append(
-            f"Checks: pass {s['pass']}, fail {s['fail']}, warn {s['warn']}, skip {s['skip']}"
-        )
+        self.out.append(f"Checks: {r.counts_line()}")
+        skew = r.skew_line()
+        if skew:
+            self.para(skew)
+        link = link_section(r)
+        n = section_numbers(r)
         self.heading("1. Conclusion")
         for note in r.notes:
             self.para(note)
@@ -1390,11 +1590,16 @@ class _TextRenderer:
         self.out.append("")
         self.para(f"About the keys: {r.key_trust_sentence()}")
 
+        if link:
+            self.heading(f"{n['link']}. {LINK_HEADING}")
+            for level, mark, text in link:
+                self.para(text, indent=7 * level, first=MARK[mark] + " " if mark else "")
+
         fails = [c for c in r.checks if c.status == FAIL]
         prim = r.primary_failures()
-        self.heading(f"2. Broken links ({len(fails)})")
+        self.heading(f"{n['broken']}. {broken_heading(r, len(fails))}")
         if not fails:
-            self.para("None.")
+            self.para(no_broken_text(r))
         elif len(prim) != len(fails):
             self.para(underlying_line(len(prim), len(fails)))
         for c in prim:
@@ -1408,12 +1613,12 @@ class _TextRenderer:
             self.para(INSPECT_LINE)
 
         nv, warns = r.not_verified(), r.warnings()
-        self.heading(f"3. Not verified ({len(nv)}) and warnings ({len(warns)})")
+        self.heading(f"{n['nv']}. Not verified ({len(nv)}) and warnings ({len(warns)})")
         if not nv and not warns:
             self.para("None.")
         roots, groups = group_not_verified(r, nv)
-        for n in roots:
-            c = r.check(n["id"])
+        for item in roots:
+            c = r.check(item["id"])
             self.para(f"{c.id} {c.title}", first="[SKIP] ")
             self.para(f"Not checked: {plain_text(c, self.r)}", indent=7)
             if not (c.id == "B02" and c.reason == "missing_artifact"):
@@ -1434,12 +1639,12 @@ class _TextRenderer:
             if c.hint:
                 self.para(f"What you can do: {shown_hint(c, self.r)}", indent=7)
 
-        self.heading("4. Evidence chain")
+        self.heading(f"{n['evidence']}. Evidence chain")
         self.para(EVIDENCE_NOTE)
         for level, line in evidence_lines(r.evidence):
             self.para(line, indent=2 * level)
 
-        self.heading("5. All checks")
+        self.heading(f"{n['all']}. All checks")
         causes = r.causes()
         for group, label in GROUPS.items():
             rows = [c for c in r.checks if c.group == group]
@@ -1465,14 +1670,14 @@ class _TextRenderer:
                 if c.blocked_by:
                     self.para(f"blocked by: {c.blocked_by}", indent=12)
 
-        self.heading("6. Limits (what this tool does not check)")
+        self.heading(f"{n['limits']}. Limits (what this tool does not check)")
         for lim in r.limits:
             self.para(lim, first="- ")
         return "\n".join(self.out) + "\n"
 
     def render(self) -> str:
         body = self.render_body()
-        self.heading("7. Glossary (terms used in this report)")
+        self.heading(f"{section_numbers(self.r)['glossary']}. Glossary (terms used in this report)")
         for term, definition in glossary_for(body):
             self.para(f"{term}: {definition}", first="- ")
         self.out += ["", f"  Generated at {self.r.generated_at}."]
@@ -1502,18 +1707,21 @@ class _MarkdownRenderer:
 
     def render(self) -> str:
         r = self.r
-        s = r.summary()
+        n = section_numbers(r)
         out: list[str] = [
             "# AP2 evidence report",
             "",
             f"ap2-evidence {__version__}, AP2 v0.2. Generated at {md(r.generated_at)}.",
             "",
-            f"**Verdict: {r.verdict_label}** ({md(r.key_trust_text())}). Checks: pass {s['pass']}, "
-            f"fail {s['fail']}, warn {s['warn']}, skip {s['skip']}.",
-            "",
-            "## 1. Conclusion",
+            f"**Verdict: {r.verdict_label}** ({md(r.key_trust_text())}). Checks: "
+            f"{md(r.counts_line())}.",
             "",
         ]
+        skew = r.skew_line()
+        if skew:
+            out += [md(skew, FULL), ""]
+        link = link_section(r)
+        out += ["## 1. Conclusion", ""]
         for note in r.notes:
             out += [md(note, FULL), ""]
         out += [
@@ -1526,11 +1734,21 @@ class _MarkdownRenderer:
         ]
         out += [f"- {md(step, FULL)}" for step in r.effective_next_steps()]
         out += ["", f"**About the keys:** {md(r.key_trust_sentence(), FULL)}", ""]
+        if link:
+            out += [f"## {n['link']}. {LINK_HEADING}", ""]
+            for level, mark, text in link:
+                if mark:
+                    out.append(f"- **[{mark}] {md(text)}**")
+                elif level:
+                    out.append(f"  - {md(text.removeprefix('- '), FULL)}")
+                else:
+                    out += ["", md(text, FULL), ""]
+            out.append("")
         fails = [c for c in r.checks if c.status == FAIL]
         prim = r.primary_failures()
-        out += [f"## 2. Broken links ({len(fails)})", ""]
+        out += [f"## {n['broken']}. {broken_heading(r, len(fails))}", ""]
         if not fails:
-            out += ["None.", ""]
+            out += [md(no_broken_text(r), FULL), ""]
         elif len(prim) != len(fails):
             out += [underlying_line(len(prim), len(fails)), ""]
         for c in prim:
@@ -1546,12 +1764,12 @@ class _MarkdownRenderer:
             out += ["", md(INSPECT_LINE)]
         out.append("")
         nv, warns = r.not_verified(), r.warnings()
-        out += [f"## 3. Not verified ({len(nv)}) and warnings ({len(warns)})", ""]
+        out += [f"## {n['nv']}. Not verified ({len(nv)}) and warnings ({len(warns)})", ""]
         if not nv and not warns:
             out += ["None.", ""]
         roots, groups = group_not_verified(r, nv)
-        for n in roots:
-            c = r.check(n["id"])
+        for item in roots:
+            c = r.check(item["id"])
             out += [
                 f"- [SKIP] **{c.id} {md(c.title)}**: {md(plain_text(c, self.r), FULL)}",
                 f"  - Technical detail: {md(c.detail, FULL)}",
@@ -1570,13 +1788,13 @@ class _MarkdownRenderer:
             ]
             if c.hint:
                 out.append(f"  - What you can do: {md(shown_hint(c, r), FULL)}")
-        out += ["", "## 4. Evidence chain", "", EVIDENCE_NOTE, ""]
+        out += ["", f"## {n['evidence']}. Evidence chain", "", EVIDENCE_NOTE, ""]
         for level, line in evidence_lines(r.evidence):
             if level == 0:
                 out += ["", f"**{md(line)}**", ""]
             else:
                 out.append("  " * (level - 1) + f"- {md(line.removeprefix('- '), FULL)}")
-        out += ["", "## 5. All checks", ""]
+        out += ["", f"## {n['all']}. All checks", ""]
         causes = r.causes()
         for group, label in GROUPS.items():
             rows = [c for c in r.checks if c.group == group]
@@ -1605,9 +1823,9 @@ class _MarkdownRenderer:
                     f"{md(detail, 1500)} | {md(hint if c.status != PASS else '', 800)} |"
                 )
             out.append("")
-        out += ["## 6. Limits (what this tool does not check)", ""]
+        out += [f"## {n['limits']}. Limits (what this tool does not check)", ""]
         out += [f"- {md(lim, FULL)}" for lim in r.limits]
-        out += ["", "## 7. Glossary (terms used in this report)", ""]
+        out += ["", f"## {n['glossary']}. Glossary (terms used in this report)", ""]
         out += [f"- **{md(term)}**: {md(d, FULL)}" for term, d in report_glossary(r)]
         return "\n".join(out) + "\n"
 
@@ -1622,7 +1840,6 @@ def os_family() -> str:
 
 
 def _render_issue(r: Report, command: str) -> str:
-    s = r.summary()
     opts = r.options
     opt_parts = [f"skew {opts.get('skew_seconds')} s"]
     if opts.get("at"):
@@ -1646,12 +1863,16 @@ def _render_issue(r: Report, command: str) -> str:
         f"- Python: {platform.python_version()} on {md(os_family())}",
         f"- Command: `{command.replace('`', '')}`; options: {md('; '.join(opt_parts))}",
         f"- Verdict: **{r.verdict_label}** ({md(r.key_trust_text())})",
-        f"- Checks: pass {s['pass']}, fail {s['fail']}, warn {s['warn']}, skip {s['skip']}",
+        f"- Checks: {md(r.counts_line())}",
         "",
     ]
     order = {FAIL: 0, WARN: 1, SKIP: 2}
     rows = sorted(
-        (c for c in r.checks if c.status in (FAIL, WARN) or (c.status == SKIP and c.required)),
+        (
+            c
+            for c in r.checks + r.link_checks
+            if c.status in (FAIL, WARN) or (c.status == SKIP and c.required)
+        ),
         key=lambda c: order[c.status],
     )
     optional_skips = sum(1 for c in r.checks if c.status == SKIP and not c.required)

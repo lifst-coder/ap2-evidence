@@ -26,14 +26,18 @@ from .report import (
     FULL,
     INCOMPLETE,
     INSPECT_LINE,
+    LINK_HEADING,
     PASS,
     SKIP,
     WARN,
     CheckResult,
     Report,
+    broken_heading,
     clean,
     evidence_lines,
     group_not_verified,
+    link_section,
+    no_broken_text,
     plain_text,
     report_glossary,
     shown_hint,
@@ -174,7 +178,6 @@ def _other(c: CheckResult, report: Report, label: str, cls: str) -> str:
 
 def render_html(r: Report) -> str:
     """Render ``r`` as a standalone HTML document."""
-    s = r.summary()
     verdict_cls = _VERDICT_CLASS.get(r.verdict, "verified")
     if r.outcome in ("declined", "conflicting"):
         verdict_cls = "incomplete"  # never the green "all good" banner for these
@@ -199,10 +202,11 @@ def render_html(r: Report) -> str:
         f'<div><span class="label">Keys:</span> {e(r.key_trust_text().removeprefix("keys: "))}'
         "</div>",
         f"<p>{e(r.key_trust_sentence())}</p>",
-        f'<div class="muted">Checks: pass {s["pass"]}, fail {s["fail"]}, warn {s["warn"]}, '
-        f"skip {s['skip']}</div>",
+        f'<div class="muted">Checks: {e(r.counts_line())}</div>',
+        *([f"<div>{e(skew)}</div>"] if (skew := r.skew_line()) else []),
         "</section>",
     ]
+    link = link_section(r)
     for note in r.notes:
         out.append(f"<p>{e(note)}</p>")
     out += [
@@ -215,11 +219,18 @@ def render_html(r: Report) -> str:
         *[f"<li>{e(step)}</li>" for step in r.effective_next_steps()],
         "</ul>",
     ]
+    if link:
+        out.append(f"<h2>{e(LINK_HEADING)}</h2>")
+        for level, mark, text in link:
+            if mark:
+                out.append(f"<div>{_st(mark)} <strong>{e(text)}</strong></div>")
+            else:
+                out.append(f'<p class="ev{min(level, 3)}">{e(text)}</p>')
     fails = [c for c in r.checks if c.status == FAIL]
     prim = r.primary_failures()
-    out.append(f"<h2>Broken links ({len(fails)})</h2>")
+    out.append(f"<h2>{e(broken_heading(r, len(fails)))}</h2>")
     if not fails:
-        out.append("<p>None.</p>")
+        out.append(f"<p>{e(no_broken_text(r, numbered=False))}</p>")
     elif len(prim) != len(fails):
         out.append(f"<p>{e(underlying_line(len(prim), len(fails)))}</p>")
     out.extend(_failure(c, r) for c in prim)

@@ -141,7 +141,7 @@ def test_a3_own_violation_is_never_demoted_to_a_consequence() -> None:
     prim = {c.id for c in r.primary_failures()}
     assert {"PM04", "PM32"} <= prim
     assert "PM32" not in r.causes()
-    assert "altered evidence" in r.meaning
+    assert "does not match what was signed" in r.meaning
     assert "agent provider cannot claim" in r.meaning  # both parties are named
 
 

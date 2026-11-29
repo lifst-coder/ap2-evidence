@@ -1,0 +1,243 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/lifst-coder/ap2-evidence/schemas/assessment.schema.json",
+  "title": "ap2-evidence readiness assessment (assessment_version 1)",
+  "description": "Printed by 'ap2-evidence assess --format json'. See docs/readiness-assessment.md. Questions and findings carry a scope: 'bundle' items are derived bundle by bundle; 'set' is reserved for items about the folder as a whole (for example a mandate used for several payments), which use the same members.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "assessment_version", "tool", "ap2_spec", "generated_at", "exit_code", "worst_verdict",
+    "scope", "overall", "glossary", "answer_rule", "bundle_rule", "questions", "findings",
+    "fix_list", "cannot_tell", "verifier_limits", "bundles"
+  ],
+  "properties": {
+    "assessment_version": {"const": "1"},
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {"name": {"const": "ap2-evidence"}, "version": {"type": "string"}}
+    },
+    "ap2_spec": {"const": "0.2"},
+    "generated_at": {"type": "string", "description": "UTC time of the assessment (RFC 3339, Z)."},
+    "exit_code": {"enum": [0, 1, 2, 3], "description": "The worst-verdict rule of a batch run: 2 if any file could not be read or no bundle was found, else 1 if any FAILED, else 3 if any INCOMPLETE, else 0."},
+    "worst_verdict": {"$ref": "#/$defs/verdict"},
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sources", "files", "verified", "unreadable", "skipped", "counts", "keys", "options", "linking"],
+      "properties": {
+        "sources": {"type": "array", "items": {"type": "string"}, "description": "The folders and files given, as given."},
+        "files": {"type": "integer", "minimum": 0, "description": "Bundle files found (verified plus not assessed)."},
+        "verified": {"type": "integer", "minimum": 0},
+        "unreadable": {"type": "integer", "minimum": 0, "description": "Files that could not be assessed: unreadable, too large, or a JSON object without bundle_version that looks like a bundle (it has a mandate or receipt member). They make the statement not_ready."},
+        "skipped": {
+          "type": "array",
+          "description": "Files of a folder that were not read as bundles and do not change the statement: JSON that is plainly not an evidence bundle (no bundle_version member and no mandate or receipt), and files left out with --exclude (reason 'left out with --exclude PATTERN').",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["file", "reason"],
+            "properties": {"file": {"type": "string"}, "reason": {"type": "string"}}
+          }
+        },
+        "counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["VERIFIED", "INCOMPLETE", "FAILED", "ERROR"],
+          "properties": {
+            "VERIFIED": {"type": "integer", "minimum": 0},
+            "INCOMPLETE": {"type": "integer", "minimum": 0},
+            "FAILED": {"type": "integer", "minimum": 0},
+            "ERROR": {"type": "integer", "minimum": 0}
+          }
+        },
+        "keys": {
+          "type": "array",
+          "description": "One entry per role: how many pinned keys were given and in how many bundles the role's signatures were checked with a pinned key, only with a key from inside the bundle, or not at all. Keys themselves are not listed.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["role", "pinned_keys", "bundles_pinned", "bundles_from_bundle", "bundles_not_checked"],
+            "properties": {
+              "role": {"enum": ["mandate_issuer", "merchant", "payment_processor"]},
+              "pinned_keys": {"type": "integer", "minimum": 0},
+              "bundles_pinned": {"type": "integer", "minimum": 0},
+              "bundles_from_bundle": {"type": "integer", "minimum": 0},
+              "bundles_not_checked": {"type": "integer", "minimum": 0}
+            }
+          }
+        },
+        "options": {"type": "object", "description": "Verification options of the run (recursive, require_pinned, at, skew_seconds, trusted_keys, expected, link_payments)."},
+        "linking": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enabled", "shared_open_mandates", "bundles_sharing", "findings", "cumulative_checked"],
+          "description": "How the bundles were read: together (enabled, the default of assess; --link-payments) or one by one (--no-link-payments). Questions and findings with scope set come from the checks across bundles (LK01-LK04).",
+          "properties": {
+            "enabled": {"type": "boolean"},
+            "shared_open_mandates": {"type": ["integer", "null"], "minimum": 0, "description": "Open payment mandates shared by more than one bundle; null when not linked."},
+            "bundles_sharing": {"type": "integer", "minimum": 0, "description": "Bundles that share an open payment mandate with another bundle."},
+            "findings": {"type": "integer", "minimum": 0, "description": "Distinct results across bundles that are FAIL or WARN (the batch summary's linking.findings)."},
+            "cumulative_checked": {"type": "integer", "minimum": 0, "description": "Bundles whose budget or use limit was checked against the earlier payments in the folder (LK04), a lower bound."}
+          }
+        }
+      }
+    },
+    "overall": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["statement", "label", "text", "rule", "not_defended", "total", "payments", "payments_not_defended", "not_assessed"],
+      "properties": {
+        "statement": {"enum": ["not_ready", "ready_with_gaps", "no_defects_found", "nothing_to_assess"]},
+        "label": {"enum": ["Not ready", "Ready with gaps", "No defects found in this sample", "Nothing to assess"]},
+        "text": {"type": "string"},
+        "rule": {"type": "string"},
+        "not_defended": {"type": "integer", "minimum": 0, "description": "Files FAILED or INCOMPLETE plus files that could not be assessed."},
+        "total": {"type": "integer", "minimum": 0, "description": "Files (as scope.files)."},
+        "payments": {"type": ["integer", "null"], "minimum": 0, "description": "Distinct payments among the files assessed (copies of one payment count once, as LK01 groups them); null when the bundles were not read together."},
+        "payments_not_defended": {"type": ["integer", "null"], "minimum": 0, "description": "Distinct payments none of whose files is VERIFIED; null when the bundles were not read together."},
+        "not_assessed": {"type": "integer", "minimum": 0, "description": "Files that could not be assessed (as scope.unreadable)."},
+        "payments_max": {"type": ["integer", "null"], "minimum": 0, "description": "Distinct payments if every grouping the receipts leave open is a separate payment; payments is then the lower bound. Equal to payments when the count is certain; null when the bundles were not read together."},
+        "payments_uncertain": {"type": "array", "items": {"type": "string"}, "description": "Why the number of payments is a range (receipts_without_id, payment_id_reused); empty when it is not."},
+        "unidentified": {"type": "array", "items": {"type": "string"}, "description": "Files the checks across bundles could not identify (LK01 identity_unreadable)."}
+      }
+    },
+    "glossary": {
+      "type": "array",
+      "minItems": 1,
+      "description": "The words of the assessment in plain language, printed in every format.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["term", "definition"],
+        "properties": {"term": {"type": "string"}, "definition": {"type": "string"}}
+      }
+    },
+    "answer_rule": {"type": "string"},
+    "bundle_rule": {"type": "string"},
+    "questions": {"type": "array", "items": {"$ref": "#/$defs/question"}},
+    "findings": {"type": "array", "items": {"$ref": "#/$defs/finding"}},
+    "fix_list": {
+      "type": "array",
+      "description": "The three groups, always in this order, also when empty.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["group", "label", "rule", "items"],
+        "properties": {
+          "group": {"$ref": "#/$defs/group"},
+          "label": {"enum": ["Must fix before relying on this evidence", "Should fix", "Worth knowing"]},
+          "rule": {"type": "string"},
+          "order": {"type": ["string", "null"], "description": "How the items of the group are ordered: the rule for 'Must fix' (causes that can explain other findings first); null for the other groups, which follow the ranking of the findings."},
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["finding", "text", "count"],
+              "properties": {
+                "finding": {"type": "string", "pattern": "^F[0-9]+$", "description": "The first finding of the item."},
+                "findings": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^F[0-9]+$"}, "description": "Every finding the item covers: several when they have one cause the tool can name (signatures that do not verify with the keys you pinned)."},
+                "text": {"type": "string"},
+                "count": {"type": "integer", "minimum": 0, "description": "Bundles affected by any of the item's findings."}
+              }
+            }
+          }
+        }
+      }
+    },
+    "cannot_tell": {"type": "array", "minItems": 1, "items": {"type": "string"}, "description": "What a readiness assessment cannot tell. Never empty."},
+    "verifier_limits": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+    "bundles": {"type": "array", "items": {"$ref": "#/$defs/bundle"}}
+  },
+  "$defs": {
+    "verdict": {"enum": ["VERIFIED", "INCOMPLETE", "FAILED", "ERROR"]},
+    "group": {"enum": ["must_fix", "should_fix", "worth_knowing"]},
+    "scope": {"enum": ["bundle", "set"]},
+    "check_id": {"type": "string", "pattern": "^[A-Z]{1,4}[0-9]{2}$"},
+    "files": {"type": "array", "items": {"type": "string"}},
+    "question": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "scope", "question", "answer", "counts", "checks", "deciding_checks", "examples", "basis", "note"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+        "scope": {"$ref": "#/$defs/scope"},
+        "question": {"type": "string"},
+        "answer": {"enum": ["Yes", "No", "Partly", "Cannot tell", "Does not apply"]},
+        "counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["yes", "no", "cannot_tell", "does_not_apply"],
+          "properties": {
+            "yes": {"type": "integer", "minimum": 0},
+            "no": {"type": "integer", "minimum": 0},
+            "cannot_tell": {"type": "integer", "minimum": 0},
+            "does_not_apply": {"type": "integer", "minimum": 0}
+          }
+        },
+        "checks": {"type": "array", "items": {"$ref": "#/$defs/check_id"}, "description": "The checks that decide the question."},
+        "deciding_checks": {"type": "array", "items": {"$ref": "#/$defs/check_id"}, "description": "Of those, the ones that made a bundle no or cannot tell in this run."},
+        "examples": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["yes", "no", "cannot_tell"],
+          "properties": {
+            "yes": {"$ref": "#/$defs/files", "maxItems": 2},
+            "no": {"$ref": "#/$defs/files", "maxItems": 2},
+            "cannot_tell": {"$ref": "#/$defs/files", "maxItems": 2}
+          }
+        },
+        "basis": {"type": ["string", "null"], "description": "How a bundle is read for this question when it differs from bundle_rule."},
+        "note": {"type": ["string", "null"]}
+      }
+    },
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id", "key", "scope", "group", "kind", "check_id", "check_ids", "reason", "title",
+        "expected", "count", "bundles", "examples", "consequences", "what_is_wrong", "in_a_dispute",
+        "who", "change", "next_step"
+      ],
+      "properties": {
+        "id": {"type": "string", "pattern": "^F[0-9]+$", "description": "Position in the ranking of this assessment (not stable across runs)."},
+        "key": {"type": "string", "description": "Stable identity of the root cause, e.g. 'PM32:amount_above_max', 'B02:missing_artifact:payment_receipt', 'KEY:key_from_bundle:payment_processor', 'OUTCOME:declined'."},
+        "scope": {"$ref": "#/$defs/scope"},
+        "group": {"$ref": "#/$defs/group"},
+        "kind": {"enum": ["fail", "not_verified", "warning", "key_trust", "outcome"]},
+        "check_id": {"anyOf": [{"$ref": "#/$defs/check_id"}, {"type": "null"}]},
+        "check_ids": {"type": "array", "items": {"$ref": "#/$defs/check_id"}},
+        "reason": {"type": ["string", "null"]},
+        "title": {"type": "string", "description": "The check's technical title, or for a finding without one check what was found."},
+        "headline": {"type": "string", "description": "What was found, in plain words (the heading of the finding in every format)."},
+        "expected": {"type": ["string", "null"], "description": "What the check expects, in plain words (null for a finding without a check: a missing document, keys, receipt outcomes)."},
+        "count": {"type": "integer", "minimum": 1, "description": "Bundles affected."},
+        "bundles": {"$ref": "#/$defs/files"},
+        "examples": {"$ref": "#/$defs/files", "maxItems": 2},
+        "consequences": {"type": "integer", "minimum": 0, "description": "Failed checks that follow from this root cause (Report.causes), over all bundles; they are not findings of their own."},
+        "what_is_wrong": {"type": "string"},
+        "in_a_dispute": {"type": "string"},
+        "who": {"type": "string"},
+        "change": {"type": ["string", "null"]},
+        "next_step": {"type": "string"}
+      }
+    },
+    "bundle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "verdict", "verdict_label", "outcome", "key_trust", "findings", "root_checks", "error"],
+      "properties": {
+        "file": {"type": "string"},
+        "verdict": {"$ref": "#/$defs/verdict"},
+        "verdict_label": {"type": ["string", "null"]},
+        "outcome": {"enum": ["success", "declined", "conflicting", "unknown", null]},
+        "key_trust": {"enum": ["pinned", "bundle", "mixed", "none", null]},
+        "findings": {"type": "array", "items": {"type": "string", "pattern": "^F[0-9]+$"}},
+        "root_checks": {"type": "array", "items": {"$ref": "#/$defs/check_id"}},
+        "error": {"type": ["string", "null"]}
+      }
+    }
+  }
+}

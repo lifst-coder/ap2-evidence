@@ -45,6 +45,9 @@ def _run(src: Path) -> int:
         for group, c in page.counts(doc, key).items():
             vals = " / ".join(str(v) for v in c.values())
             print(f"  {group:22s} {vals}")
+    print("\nAMEP, three readings, per presented chain and per AMEP payment:")
+    for line in page.units_table(doc, "amep"):
+        print("  " + line)
     for line in doc.get("excluded") or []:
         print("excluded:", line)
     left = page.unexplained(doc)

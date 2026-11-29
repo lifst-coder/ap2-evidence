@@ -285,7 +285,14 @@ def load_trusted_keys(data: bytes | str, where: str = "the trusted keys file") -
     if store.problems:
         raise InputError("trusted keys file: " + "; ".join(store.problems))
     if store.warnings:
-        raise InputError("trusted keys file: " + "; ".join(store.warnings))
+        # in a bundle an unknown role is ignored with a warning (B03); a keys file you give is
+        # refused instead, so the message must not say "ignored"
+        unknown = sorted(str(r) for r in value if r not in ROLES) if isinstance(value, dict) else []
+        raise InputError(
+            "trusted keys file: unknown role "
+            + ", ".join(repr(r[:40]) for r in unknown)
+            + f"; a trusted keys file uses only the roles {', '.join(ROLES)}, so it was refused"
+        )
     return store
 
 

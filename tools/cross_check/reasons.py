@@ -32,6 +32,7 @@ class Reason:
 CATEGORIES = {
     "default": "The difference is a default",
     "outside": "The input is outside what an AP2 evidence bundle contains",
+    "conversion": "Our conversion splits what the author keeps together",
     "verdict": "The verdicts mean different things",
     "unimplemented": "We do not implement it",
     "reading": "The authors read the specification differently",
@@ -78,16 +79,51 @@ _REASONS = (
     ),
     Reason(
         "replay-across-bundles",
-        "outside",
-        "Replay: the same chain presented for two payments",
-        "AMEP presents one chain twice and flags both payments. A single bundle is internally "
-        "consistent; detecting a second use needs state across bundles (a ledger of mandate "
-        "uses), which is outside an offline single-bundle check.",
+        "conversion",
+        "Replay: one closed mandate presented for two payments",
+        "One AMEP bundle holds the same chain twice, with two payment receipts that report "
+        "success under different payment ids, and AMEP flags its one payment row (I2). Our "
+        "converter splits that AMEP bundle into two of our bundles, one per presented chain, "
+        "and our `history` input (an earlier total and a count of uses) carries no identity of "
+        "the closed mandate, so neither the bundle-alone nor the with-history reading sees the "
+        "second use. That is a limit of our input, not of offline checking: two other offline "
+        "verifiers flag it. In the columns they published for the AMEP fixtures (AP2 issue "
+        "#402), CCS marks the second presentation of each of the four bundles `violated` "
+        '("closed mandate ... replayed") and APAF-1 declines it (`closed_mandate_replay`). In '
+        "the linked-set reading the "
+        "two presentations are verified as one folder with `--link-payments`, and both FAIL "
+        "LK02 (`closed_mandate_reused`).",
         (
             "AMEP `packages/conformance/test/fixtures/ap2/*.json` families `*-redeemed-twice*`; "
             "invariant I2 in `interop/ap2/verdicts.json`",
             "AMEP `CHANGELOG.md:91` (the same closed mandate processed twice, AP2 issue #346, "
             '"which the SDK\'s verifier accepts")',
+            "CCS column: github.com/DSHCorrectover/ccs-ap2-column `ccs-column.json` (commit "
+            "`9307b07`), `rows` of `sdk-bundles.json` and `sdk-bundles-v2.json` "
+            "(`sdk-redeemed-twice`) and `bundles.json` (`s10-redeemed-twice`, "
+            "`s11-redeemed-twice-small`): chain 0 `verified`, chain 1 `violated`, `departed` "
+            '"closed mandate ... replayed (byte-equal transaction_id presented twice)"',
+            "APAF-1 column: github.com/nmatt1/paymnts-trail-head-conformance "
+            "`interop/ap2/apaf1-column.json` (commit `c8b007a`), families `sdk`, `sdk_v2` and "
+            "`synthetic`, the same four bundles: presentation 1 `approved`, presentation 2 "
+            "`declined` with `replay` `closed_mandate_replay`",
+            "AMEP issue thread: github.com/google-agentic-commerce/AP2/issues/402",
+            "ap2-evidence `docs/linking-payments.md` (LK02)",
+        ),
+    ),
+    Reason(
+        "same-second-payments",
+        "reading",
+        "Two payments under a budget signed in the same second",
+        "Both payments of the scenario carry the same signed times: the closed mandates' `iat` "
+        "and the processor receipts' `iat` are equal to the second. Nothing signed says which "
+        "came first, so the linked-set reading treats them as simultaneous: each is in the "
+        "other's history, together they exceed the budget, and both FAIL LK04. AMEP takes the "
+        "order of the chains in its file, which is not signed, and accepts the first.",
+        (
+            "AMEP `packages/conformance/test/fixtures/ap2/sdk-bundles.json` and "
+            "`sdk-bundles-v2.json` `sdk-budget` (equal `iat` values)",
+            "ap2-evidence `docs/linking-payments.md` (order of payments)",
         ),
     ),
     Reason(
@@ -260,10 +296,11 @@ _REASONS = (
     Reason(
         "receipt-for-other-mandate",
         "reading",
-        "A receipt that references another mandate",
+        "A receipt whose `reference` does not match the mandate",
         "The author leaves the payment unresolved because its own receipt is missing. The bundle "
-        "presents a receipt for this payment whose `reference` names a different mandate; we "
-        "FAIL that link (PR04).",
+        "presents a receipt for this payment whose `reference` does not match its closed "
+        "mandate (it matches no chain in any of the AMEP fixture files); we FAIL that link "
+        "(PR04).",
         ("AP2 `docs/ap2/specification.md:354-360` (Dispute: the reference MUST match)",),
     ),
     Reason(
@@ -320,6 +357,7 @@ RULES: tuple[tuple[str, str, str | None, str], ...] = (
         "rp-expectation-not-supplied",
     ),
     ("amep", r".*redeemed-twice.*", None, "replay-across-bundles"),
+    ("amep", r"(sdk|sdk-checkout)\.sdk-budget\.p1", "linked", "same-second-payments"),
     ("amep", r"synthetic\.s7-.*", None, "receipt-for-other-mandate"),
     ("amep", r"synthetic\.s8-.*", None, "unreferenced-disclosure"),
     ("pulse", r"invalid-(ap2-x402|x402|eip3009|settlement)-.*", None, "x402-settlement-layer"),
@@ -374,7 +412,10 @@ FIXES: tuple[tuple[str, str, tuple[tuple[str, str], ...]], ...] = (
         "CR05/PR05: declined receipts reported as broken evidence",
         "An authentic `Error` receipt FAILed. It documents a declined step and the evidence is "
         "intact; now WARN (`declined`). Integrity problems (signature, reference) and an Error "
-        "receipt without its required `error` member still FAIL.",
+        "receipt without its required `error` member still FAIL. The three AMEP rows below are "
+        "not VERIFIED. They are INCOMPLETE, with outcome `declined`: the vector has no checkout "
+        "receipt (two of them no checkout mandate either), and the mandate's budget needs the "
+        "earlier spend (PM39). The payment receipt's own checks pass.",
         (
             ("amep", "sdk.sdk-declined.p1"),
             ("amep", "synthetic.s4-declined.p1"),

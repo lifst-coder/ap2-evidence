@@ -234,12 +234,43 @@ def safe_stream_setup() -> None:
     Common punctuation is transliterated (bullet to ``*``, curly quotes to straight ones,
     dashes to ``-``); everything else unencodable becomes a backslash escape. Files written
     with ``--out`` are UTF-8 and unaffected.
+
+    A stream that is a pipe or a file (not a console) in a legacy code page (cp949, cp1252,
+    ...) is written as ASCII with the same escapes: the program that reads the pipe (for
+    example PowerShell) may decode it with another code page and turn every non-ASCII
+    character into a replacement character, while a backslash escape survives any decoding. UTF-8
+    streams (``PYTHONIOENCODING=utf-8``, ``PYTHONUTF8=1``), and any encoding chosen explicitly
+    with ``PYTHONIOENCODING``, are left as they are.
     """
+    chosen = bool(os.environ.get("PYTHONIOENCODING"))
     for stream in (sys.stdout, sys.stderr):
         reconfigure = getattr(stream, "reconfigure", None)
-        if reconfigure is not None:
-            with contextlib.suppress(ValueError, OSError, LookupError):
+        if reconfigure is None:
+            continue
+        with contextlib.suppress(ValueError, OSError, LookupError):
+            if not chosen and _legacy_pipe(stream):
+                reconfigure(encoding="ascii", errors=ERROR_HANDLER)
+            else:
                 reconfigure(errors=ERROR_HANDLER)
+
+
+def _legacy_pipe(stream: object) -> bool:
+    """True for a stream that is not a console and whose encoding is a legacy code page."""
+    try:
+        if stream.isatty():  # type: ignore[attr-defined]
+            return False
+        name = codecs.lookup(str(getattr(stream, "encoding", "") or "ascii")).name
+    except (AttributeError, LookupError, OSError, ValueError):
+        return False
+    return not name.startswith(("utf-8", "utf-16", "utf-32", "ascii"))
+
+
+def real_key(path: str) -> str:
+    """A comparison key for a path: its real path, case-folded on Windows (see same_path)."""
+    try:
+        return os.path.normcase(os.path.realpath(path))
+    except (OSError, ValueError):
+        return path
 
 
 def same_path(a: str, b: str) -> bool:
@@ -248,6 +279,9 @@ def same_path(a: str, b: str) -> bool:
         return False
     try:
         if os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b)):
+            return True
+        # the real paths: a symbolic link or junction to the other file is the same file
+        if os.path.normcase(os.path.realpath(a)) == os.path.normcase(os.path.realpath(b)):
             return True
     except (OSError, ValueError):
         return False
@@ -273,6 +307,22 @@ def check_distinct(outputs: list[tuple[str, str | None]], inputs: list[tuple[str
                     f"{flag} {path} is also the input {in_flag}; writing it would destroy the "
                     "input, so choose another output file"
                 )
+
+
+def check_output_target(flag: str, path: str | None) -> None:
+    """Refuse an output path that is an existing folder, before anything is printed.
+
+    Raises:
+        InputError: If ``path`` names a folder.
+    """
+    if path is None or path == "-":
+        return
+    try:
+        is_dir = Path(long_path(path)).is_dir()
+    except OSError:
+        return
+    if is_dir:
+        raise InputError(f"cannot write {flag} {path}: it is a folder; give a file name")
 
 
 def is_same_file(a: str, b: str) -> bool:

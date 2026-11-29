@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = ROOT / "tests" / "fixtures" / "third-party"
 RESULTS = Path(__file__).resolve().parent / "results.json"
 PAGE = ROOT / "docs" / "cross-implementation.md"
+COLUMNS = Path(__file__).resolve().parent / "columns"
 FORMAT = "ap2-evidence-cross-check/1"
 REGENERATE = "python tools/cross_check run --src <directory with the pinned clones>"
 
