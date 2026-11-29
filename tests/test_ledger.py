@@ -512,6 +512,9 @@ def test_explain_link_check(capsys: pytest.CaptureFixture[str]) -> None:
 
 
 _STAMP = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ")
+# A check ID as a word of its own. A bare "LK0" can occur by chance inside a base64url key
+# thumbprint or hash of the freshly generated keys, so a substring test is not reliable.
+_LK_ID = re.compile(r"(?<![A-Za-z0-9_-])LK0[1-4](?![A-Za-z0-9_-])")
 
 
 @pytest.mark.parametrize("fmt", ["text", "md", "json", "issue", "html"])
@@ -541,7 +544,7 @@ def test_linking_off_reports_equal_single_reports(
         single = capsys.readouterr().out
         batch = (out_dir / f"{name}.report.{ext}").read_text("utf-8")
         assert _STAMP.sub("T", batch) == _STAMP.sub("T", single), name
-        assert "Across bundles" not in batch and "LK0" not in batch
+        assert "Across bundles" not in batch and not _LK_ID.search(batch)
 
 
 def test_hostile_bundles_do_not_stop_linking() -> None:
