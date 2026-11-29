@@ -101,8 +101,8 @@ order-of-events checks would accept almost any order.
 The first lines of the text report (here of `ap2-evidence demo`, 86 checks) are:
 
 ```text
-AP2 evidence report (ap2-evidence 0.2.0.dev0, AP2 v0.2)
-=======================================================
+AP2 evidence report (ap2-evidence 0.2.0, AP2 v0.2)
+==================================================
 VERDICT: VERIFIED (keys: supplied in bundle, not pinned)
 Checks: pass 74, fail 0, warn 0, skip 12
 ```

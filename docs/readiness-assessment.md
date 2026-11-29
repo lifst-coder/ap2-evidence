@@ -231,8 +231,8 @@ ap2-evidence assess sample/evidence --trusted-keys sample/trusted-keys.json
 Abridged (`...` marks lines left out; on Windows the file names are printed with `\`):
 
 ```text
-AP2 evidence readiness assessment (ap2-evidence 0.2.0.dev0, AP2 v0.2)
-=====================================================================
+AP2 evidence readiness assessment (ap2-evidence 0.2.0, AP2 v0.2)
+================================================================
 OVERALL: NOT READY
   Not ready: 10 of 12 files, holding 8 of 10 distinct payments, could not be defended with the
   evidence as stored.

@@ -36,7 +36,7 @@ body:
     attributes:
       label: ap2-evidence version
       description: Output of `ap2-evidence --version`.
-      placeholder: "0.1.0"
+      placeholder: "0.2.0"
     validations:
       required: false
 

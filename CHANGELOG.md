@@ -4,7 +4,9 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
-The package version is `0.2.0.dev0` until the next release.
+## [0.2.0] - 2026-11-30
+
+Three additions: bundles of a folder read together (`verify FOLDER --link-payments`), an evidence readiness assessment (`assess`), and signed verification records (`record`). The checks of a single bundle are the 86 of 0.1.0; the changes to their results are listed under Changed.
 
 ### Added
 
@@ -113,4 +115,5 @@ First public release. Written against AP2 v0.2 (upstream commit `e1ea56d`, ident
 - Replay of one mandate across several payments cannot be seen from one bundle; history figures are taken on the word of whoever runs the verifier.
 - Not tested against production traffic.
 
+[0.2.0]: https://github.com/lifst-coder/ap2-evidence/releases/tag/v0.2.0
 [0.1.0]: https://github.com/lifst-coder/ap2-evidence/releases/tag/v0.1.0

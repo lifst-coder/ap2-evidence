@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "ap2-evidence"
-version = "0.2.0.dev0"
+version = "0.2.0"
 description = "Offline verifier for AP2 v0.2 payment evidence: mandate chains, receipts and the hash bindings between them."
 readme = "README.md"
 requires-python = ">=3.10"

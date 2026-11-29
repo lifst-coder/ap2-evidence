@@ -1,7 +1,7 @@
 {
  "format": "ap2-evidence-cross-check/1",
- "generated": "2026-11-29",
- "tool_version": "0.2.0.dev0",
+ "generated": "2026-11-30",
+ "tool_version": "0.2.0",
  "ap2_commit": "e1ea56db72a6385bce3e5c1112b3a56ce60acb43",
  "repos": {
   "goodmeta": {

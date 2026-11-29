@@ -4,7 +4,7 @@
 
 `ap2-evidence` takes the mandates and receipts of one purchase made by an AI agent under [AP2](https://github.com/google-agentic-commerce/AP2) (Agent Payments Protocol, v0.2) and tells you, in plain words, whether they show that the user authorised that payment, which link is broken if they do not, and what could not be checked.
 
-It runs offline, has one dependency, and is free (Apache-2.0). Independent project, not affiliated with Google, the FIDO Alliance or the AP2 maintainers. Alpha: 0.1.0 is the released version, 0.2 is in development.
+It runs offline, has one dependency, and is free (Apache-2.0). Independent project, not affiliated with Google, the FIDO Alliance or the AP2 maintainers. Alpha: 0.2.0 is the released version.
 
 ## Why this exists
 
@@ -36,7 +36,7 @@ The second reason is timing. Evidence problems show up weeks after the purchase,
 2. **Check before launch that your system stores enough evidence.** `ap2-evidence assess sandbox-evidence --trusted-keys keys.json` verifies a folder of test transactions and writes a readiness assessment with a fix list. See [Before launch](#before-launch-an-evidence-readiness-assessment).
 3. **Keep a signed record that can be re-run.** `ap2-evidence record make` signs what the verification found for these exact bytes and keys; `record check` re-runs it months later. See [Keep a signed record](#keep-a-signed-record-of-the-result).
 
-`assess`, `record` and `--link-payments` are in the development version, not yet in a release; see [Install](#install).
+`assess`, `record` and `--link-payments` are new in 0.2.0; see [Install](#install) if `ap2-evidence --version` says 0.1.0.
 
 ## Who it is for
 
@@ -56,7 +56,7 @@ The second reason is timing. Evidence problems show up weeks after the purchase,
 
 ## Install
 
-`assess`, `record` and `--link-payments` need the development version until 0.2.0 is released: install it as described under [Development version](#development-version); the commands below install the released 0.1.0.
+`assess`, `record`, `--link-payments` and `demo --sample-folder` need version 0.2.0 or newer. If you already have 0.1.0, where these commands end in "invalid choice" or "unrecognized arguments", upgrade with `pipx upgrade ap2-evidence`, or in a virtual environment with `python -m pip install --upgrade ap2-evidence`.
 
 Python 3.10 or newer. With [pipx](https://pipx.pypa.io), one command puts `ap2-evidence` on your PATH:
 
@@ -94,13 +94,13 @@ On Windows, write `.venv\Scripts\ap2-evidence` wherever the commands below say `
 
 ### Development version
 
-The unreleased development version from the main branch is needed for `assess`, `record` and `--link-payments` until 0.2.0 is released. Installing from a git URL needs [git](https://git-scm.com) on your PATH. With pipx, give the git URL in place of the package name:
+The main branch can be ahead of the latest release; what it has that the release does not is listed under "Unreleased" in the [changelog](https://github.com/lifst-coder/ap2-evidence/blob/main/CHANGELOG.md). Installing from a git URL needs [git](https://git-scm.com) on your PATH. With pipx, give the git URL in place of the package name:
 
 ```bash
 pipx install git+https://github.com/lifst-coder/ap2-evidence
 ```
 
-Without pipx, into a virtual environment (macOS and Linux; on Windows write `.venv\Scripts\python`):
+Without pipx, into a virtual environment (macOS and Linux; on Windows write `python -m venv .venv` and `.venv\Scripts\python`, and afterwards `.venv\Scripts\ap2-evidence`):
 
 ```bash
 python3 -m venv .venv
@@ -110,7 +110,7 @@ python3 -m venv .venv
 .venv/bin/python -m pip install git+https://github.com/lifst-coder/ap2-evidence
 ```
 
-Check it (the development version reports `0.2.0.dev0`):
+Check which version you have:
 
 ```bash
 ap2-evidence --version
@@ -165,7 +165,7 @@ ap2-evidence verify tests/fixtures/upstream-sdk/samples_hnp_card/bundle.json --t
 ap2-evidence explain PM32
 ```
 
-**6. A folder of payments, read together** (development version, see [Development version](#development-version)). `demo --sample-folder` writes twelve bundles signed with one set of throwaway keys (good payments, a copy, a payment presented again, a checkout paid twice, a payment over its limit, a missing receipt, a tampered file, a declined payment, a budget exceeded) to `sample/evidence`, and their keys to `sample/trusted-keys.json`. It never replaces existing files unless you add `--force`.
+**6. A folder of payments, read together** (0.2.0 or newer). `demo --sample-folder` writes twelve bundles signed with one set of throwaway keys (good payments, a copy, a payment presented again, a checkout paid twice, a payment over its limit, a missing receipt, a tampered file, a declined payment, a budget exceeded) to `sample/evidence`, and their keys to `sample/trusted-keys.json`. It never replaces existing files unless you add `--force`.
 
 ```bash
 ap2-evidence demo --sample-folder sample
@@ -275,8 +275,8 @@ It verifies every bundle in the folder, reads them together as `--link-payments`
 On the sample folder of the tour (`ap2-evidence demo --sample-folder sample`, then `ap2-evidence assess sample/evidence --trusted-keys sample/trusted-keys.json`) the assessment begins:
 
 ```text
-AP2 evidence readiness assessment (ap2-evidence 0.2.0.dev0, AP2 v0.2)
-=====================================================================
+AP2 evidence readiness assessment (ap2-evidence 0.2.0, AP2 v0.2)
+================================================================
 OVERALL: NOT READY
   Not ready: 10 of 12 files, holding 8 of 10 distinct payments, could not be defended with the
   evidence as stored.
@@ -307,7 +307,7 @@ ap2-evidence record check --archive purchase.archive.zip --signer-key signer.jwk
 If your system emits AP2 evidence, make "someone else can verify it" a test. In a GitHub workflow:
 
 ```yaml
-- uses: lifst-coder/ap2-evidence@v0.1.0
+- uses: lifst-coder/ap2-evidence@v0.2.0
   with:
     bundles: test-output/evidence
     trusted-keys: test-output/keys.json
@@ -318,7 +318,7 @@ If your system emits AP2 evidence, make "someone else can verify it" a test. In 
 
 The job fails when a bundle is `FAILED` or `INCOMPLETE` (set `fail-on-incomplete: "false"` to allow incomplete ones), and the summary appears on the run page. Anywhere else, `ap2-evidence verify` and its exit code do the same.
 
-For a folder or several bundles, `link-payments: "true"` reads them together (`--link-payments`), and `jobs: "4"` verifies them in four processes (`--jobs 4`). Both are off by default and ignored, with a warning, for a single bundle. They are not in `v0.1.0`: until a release has them, use `lifst-coder/ap2-evidence@main`. All inputs reach the script through environment variables, never through the workflow text.
+For a folder or several bundles, `link-payments: "true"` reads them together (`--link-payments`), and `jobs: "4"` verifies them in four processes (`--jobs 4`). Both are off by default and ignored, with a warning, for a single bundle. They need `v0.2.0` or newer. All inputs reach the script through environment variables, never through the workflow text.
 
 ## What it checks
 

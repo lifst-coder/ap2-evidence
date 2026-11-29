@@ -1,6 +1,6 @@
 {
  "format": "ap2-evidence-column/1",
- "verifier": "ap2-evidence 0.2.0.dev0",
+ "verifier": "ap2-evidence 0.2.0",
  "source": {
   "name": "stafordtituss/amep",
   "url": "https://github.com/stafordtituss/amep",

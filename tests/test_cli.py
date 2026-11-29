@@ -21,9 +21,9 @@ def _no_traceback(proc: object) -> None:
 def test_version() -> None:
     p = run_cli("--version")
     assert p.returncode == 0
-    assert p.stdout.strip() == b"ap2-evidence 0.2.0.dev0"
+    assert p.stdout.strip() == b"ap2-evidence 0.2.0"
     pyproject = (ROOT / "pyproject.toml").read_text("utf-8")
-    assert '\nversion = "0.2.0.dev0"\n' in pyproject  # one version, in both places
+    assert '\nversion = "0.2.0"\n' in pyproject  # one version, in both places
 
 
 def test_demo_exit_0() -> None:

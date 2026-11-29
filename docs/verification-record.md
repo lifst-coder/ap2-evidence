@@ -212,7 +212,7 @@ The exit code is 0, the verdict's. Checking the archive with the signer's public
 $ ap2-evidence record check --archive purchase.archive.zip --signer-key signer.jwk
 Signature: valid (ES256).
 Signer: key thumbprint w_g6DRoeceEiE5DwgGuQpBlvKtQSP9N1eIhF0LeyUXs; the signer key matches the one you supplied.
-Record (the signer's statement, checked below): made with ap2-evidence 0.2.0.dev0 at 2026-11-28T16:02:38Z (the signer's clock); it says verdict VERIFIED, outcome success, keys pinned.
+Record (the signer's statement, checked below): made with ap2-evidence 0.2.0 at 2026-11-28T16:02:38Z (the signer's clock); it says verdict VERIFIED, outcome success, keys pinned.
 Options (chosen by the signer and used for the re-run; * marks an option that differs from what 'verify' uses by default; all are the defaults):
     time tolerance (--skew): 300 seconds (the default)
     time of verification (--at): not given, so whether the mandates were valid at a given time was not checked (the default)
@@ -229,7 +229,7 @@ Archive members:
   pinned-keys.json: covered by the signature; its SHA-256 matches the record
   report.json: covered by the signature; its SHA-256 matches the record
   report.html: covered by the signature; its SHA-256 matches the record
-Re-run: ap2-evidence 0.2.0.dev0 with the signer's options gives verdict VERIFIED, outcome success, keys: pinned; 72 pass, 0 fail, 0 warn, 14 skip.
+Re-run: ap2-evidence 0.2.0 with the signer's options gives verdict VERIFIED, outcome success, keys: pinned; 72 pass, 0 fail, 0 warn, 14 skip.
 All 86 checks, the verdict, the outcome, the key trust, the exit code and the counts are the same as recorded.
 Report hash: the same as recorded.
 The signer used the options 'verify' uses by default, so this re-run is what you get with 'verify BUNDLE --trusted-keys KEYS' yourself.
@@ -246,7 +246,7 @@ The same record against a bundle in which one byte was changed afterwards (exit 
 $ ap2-evidence record check purchase.record.jws --bundle tampered.bundle.json --trusted-keys keys.json --signer-key signer.jwk
 Signature: valid (ES256).
 Signer: key thumbprint w_g6DRoeceEiE5DwgGuQpBlvKtQSP9N1eIhF0LeyUXs; the signer key matches the one you supplied.
-Record (the signer's statement, checked below): made with ap2-evidence 0.2.0.dev0 at 2026-11-28T16:02:38Z (the signer's clock); it says verdict VERIFIED, outcome success, keys pinned.
+Record (the signer's statement, checked below): made with ap2-evidence 0.2.0 at 2026-11-28T16:02:38Z (the signer's clock); it says verdict VERIFIED, outcome success, keys pinned.
 Options (chosen by the signer and used for the re-run; * marks an option that differs from what 'verify' uses by default; all are the defaults):
     time tolerance (--skew): 300 seconds (the default)
     time of verification (--at): not given, so whether the mandates were valid at a given time was not checked (the default)
