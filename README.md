@@ -238,7 +238,7 @@ ap2-evidence pack --checkout-mandate checkout.txt --payment-mandate payment.txt 
 ap2-evidence verify purchase.bundle.json --trusted-keys keys.json
 ```
 
-Leave out what you do not have. A missing artifact or key makes the verdict `INCOMPLETE` and the report says what to ask for. Verifying without `--trusted-keys` gives `INCOMPLETE` too, because no signature of the issuer, merchant or processor can then be checked.
+Leave out what you do not have. A missing artifact or key makes the verdict `INCOMPLETE` and the report says what to ask for. Verifying a bundle packed this way without `--trusted-keys` gives `INCOMPLETE` too, because no signature of the issuer, merchant or processor can then be checked. (The bundles that `demo` writes carry their own keys, so they verify without it, marked "keys: supplied in bundle, not pinned".)
 
 **You know what the purchase should have been.** A merchant or processor usually does. Say so, and the tool checks the evidence against it. Amounts are written in minor units, so `9998 USD` is USD 99.98:
 
