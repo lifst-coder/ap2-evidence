@@ -1,10 +1,83 @@
 # ap2-evidence
 
-**Find out whether your agent-payment evidence holds up before a dispute finds out for you.**
+**Verify an AI agent's AP2 payment evidence bundle offline, and see whether the user authorised that payment before a dispute arrives.**
+
+**AI 에이전트의 AP2 결제 증거 번들을 오프라인으로 검증해, 분쟁이 생기기 전에 사용자가 그 결제를 승인했는지 확인합니다.**
 
 `ap2-evidence` takes the mandates and receipts of one purchase made by an AI agent under [AP2](https://github.com/google-agentic-commerce/AP2) (Agent Payments Protocol, v0.2) and tells you, in plain words, whether they show that the user authorised that payment, which link is broken if they do not, and what could not be checked.
 
 It runs offline, has one dependency, and is free (Apache-2.0). Independent project, not affiliated with Google, the FIDO Alliance or the AP2 maintainers. Alpha: 0.2.0 is the released version.
+
+## Contents
+
+- [한국어 요약](#한국어-요약)
+- [Demo](#demo)
+- [Why this exists](#why-this-exists)
+- [Install](#install)
+- [Usage](#usage)
+- [How it works](#how-it-works)
+- [License](#license)
+
+## 한국어 요약
+
+`ap2-evidence`는 AI 에이전트가 [AP2](https://github.com/google-agentic-commerce/AP2)(Agent Payments Protocol, v0.2)로 한 결제에 대해, 체크아웃·결제 위임(mandate)과 가맹점·결제 처리자 영수증이 담긴 **증거 번들**을 검증하는 명령줄 도구입니다. 사용자가 그 결제를 승인했는지, 깨진 연결이 있으면 어디인지, 확인하지 못한 항목이 무엇인지 쉬운 말로 알려 줍니다.
+
+서명만 검사하면 부족합니다. 사용자가 "이 가맹점에서 최대 USD 200"을 허용했는데 에이전트가 USD 250을 결제해도, 위임된 키가 올바르면 서명은 유효합니다. 이 도구는 금액 한도, 체크아웃 총액, 영수증과의 연결까지 함께 봅니다. 증거 문제는 보통 구매 몇 주 뒤 분쟁이 났을 때 드러나고, 그때는 영수증이 없거나 키가 바뀌어 고치기 어렵습니다. 증거를 저장하는 시점에 한 줄로 확인하는 편이 낫습니다.
+
+- 오프라인으로 동작하며, 의존성은 `cryptography` 하나입니다.
+- Python 3.10 이상. 설치는 [Install](#install), 예제 번들 검증은 [Demo](#demo)를 보세요.
+- 라이선스는 Apache-2.0입니다.
+- Google, FIDO Alliance, AP2 유지관리자와 무관한 독립 프로젝트입니다. 현재 공개 버전은 0.2.0 알파입니다.
+
+## Demo
+
+Install the tool ([Install](#install)), clone this repository, and run the commands from the repository root. The two committed example bundles are throwaway demo data, not a real purchase. Each file carries its own public keys, so `verify` does not need `--trusted-keys`; the verdict line then says `keys: supplied in bundle, not pinned`. For a real payment, pin the keys as in [Verify your own evidence](#verify-your-own-evidence).
+
+<!--
+  Terminal GIF placeholder.
+  Record the two verify commands below, save the recording as docs/demo.gif,
+  then replace this comment and the placeholder line with:
+  ![Verify a valid bundle, then a tampered bundle](docs/demo.gif)
+-->
+
+> **Terminal GIF placeholder.** Drop a recording of the two commands below at `docs/demo.gif`.
+
+```bash
+git clone https://github.com/lifst-coder/ap2-evidence.git
+cd ap2-evidence
+```
+
+A valid bundle (`VERIFIED`, exit code 0):
+
+```bash
+ap2-evidence verify examples/demo-valid.bundle.json
+```
+
+The report begins:
+
+```text
+AP2 evidence report (ap2-evidence 0.2.0, AP2 v0.2)
+==================================================
+VERDICT: VERIFIED (keys: supplied in bundle, not pinned)
+Checks: pass 74, fail 0, warn 0, skip 12
+```
+
+A tampered bundle, in which the agent paid USD 250.00 while the user allowed at most USD 200.00 and the checkout total was USD 199.00 (`FAILED`, exit code 1). Every signature in this file is still valid:
+
+```bash
+ap2-evidence verify examples/demo-tamper-amount.bundle.json
+```
+
+The report begins:
+
+```text
+AP2 evidence report (ap2-evidence 0.2.0, AP2 v0.2)
+==================================================
+VERDICT: FAILED (keys: supplied in bundle, not pinned)
+Checks: pass 72, fail 2, warn 0, skip 12
+```
+
+The two failed checks are `PM32` (amount above the user's maximum) and `XC01` (paid amount differs from the checkout total). Without cloning, `ap2-evidence demo` builds a fresh valid bundle and `ap2-evidence demo --tamper amount` builds the same overspend scenario; see [Five-minute tour](#five-minute-tour).
 
 ## Why this exists
 
@@ -124,7 +197,9 @@ Some examples below read files from this repository (`examples/`, `tests/fixture
 git clone https://github.com/lifst-coder/ap2-evidence
 ```
 
-## Five-minute tour
+## Usage
+
+### Five-minute tour
 
 **1. A valid purchase.** The demo creates fresh keys, builds a complete AP2 v0.2 transaction in the upstream wire format, and verifies it.
 
@@ -181,7 +256,7 @@ ap2-evidence assess sample/evidence --trusted-keys sample/trusted-keys.json
 
 The walkthroughs in [docs/readiness-assessment.md](https://github.com/lifst-coder/ap2-evidence/blob/main/docs/readiness-assessment.md#sample) and [docs/linking-payments.md](https://github.com/lifst-coder/ap2-evidence/blob/main/docs/linking-payments.md#try-it-on-the-sample-folder) use this folder.
 
-## Verdicts
+### Verdicts
 
 | Verdict | Meaning | Exit code |
 | :-- | :-- | :-- |
@@ -212,7 +287,7 @@ The two suffixes can follow any verdict (`FAILED - RECEIPTS DISAGREE`, `INCOMPLE
 
 The verdict line always says where the keys came from. `keys: pinned` means you gave the keys to the tool yourself. `keys: supplied in bundle` means they came inside the bundle and are only as trustworthy as whoever assembled it. Add `--require-pinned` to make such signatures count as not verified.
 
-## Verify your own evidence
+### Verify your own evidence
 
 You never need to write the bundle file by hand. The full guide is [docs/getting-evidence-in.md](https://github.com/lifst-coder/ap2-evidence/blob/main/docs/getting-evidence-in.md).
 
@@ -262,7 +337,7 @@ ap2-evidence verify evidence-folder --trusted-keys keys.json --out-dir reports -
 
 One summary line per bundle, one report per bundle in `reports`, and the exit code of the worst result. Reports already in that folder are not replaced unless you add `--force`, and no output file ever replaces a bundle or another input of the run. Add `--link-payments` to check the bundles against each other (see the limits below), and `--jobs 4` to verify them in four processes.
 
-## Before launch: an evidence readiness assessment
+### Before launch: an evidence readiness assessment
 
 Run your system's sandbox transactions through `assess` to see whether the evidence it keeps will be enough when a payment is disputed months later, and what to change while you still can:
 
@@ -284,7 +359,7 @@ OVERALL: NOT READY
 
 Twelve files hold ten distinct payments, because a byte copy and a second presentation of one payment are counted with it; the checks across bundles and the batch summary of `verify --link-payments` count the same ten.
 
-## Keep a signed record of the result
+### Keep a signed record of the result
 
 A report file is text anyone could have typed. `record make` verifies one bundle exactly as `verify` does and signs a record that names the bundle's SHA-256, the pinned keys (by thumbprint), the options, the tool version and every check's result. With `--archive` it also writes a zip holding the bundle, the keys and the reports, so that the verification can be run again months later, after keys have rotated.
 
@@ -302,7 +377,7 @@ ap2-evidence record check --archive purchase.archive.zip --signer-key signer.jwk
 
 `record check` verifies the signature, compares the bundle and the keys with the record and re-runs the verification. It lists the record's options, marks those that differ from what `verify` uses by default, and gives the verdict with the default options; with `--defaults` a different verdict is a failure (exit 1). See [docs/verification-record.md](https://github.com/lifst-coder/ap2-evidence/blob/main/docs/verification-record.md).
 
-## Use it in CI
+### Use it in CI
 
 If your system emits AP2 evidence, make "someone else can verify it" a test. In a GitHub workflow:
 
@@ -320,58 +395,7 @@ The job fails when a bundle is `FAILED` or `INCOMPLETE` (set `fail-on-incomplete
 
 For a folder or several bundles, `link-payments: "true"` reads them together (`--link-payments`), and `jobs: "4"` verifies them in four processes (`--jobs 4`). Both are off by default and ignored, with a warning, for a single bundle. They need `v0.2.0` or newer. All inputs reach the script through environment variables, never through the workflow text.
 
-## What it checks
-
-86 checks with stable IDs. Every result that is not a pass carries a machine-readable reason such as `amount_above_max`, a plain sentence, and a suggested next step. The catalogue is in [docs/checks.md](https://github.com/lifst-coder/ap2-evidence/blob/main/docs/checks.md).
-
-| Family | IDs | Covers |
-| :-- | :-- | :-- |
-| Bundle | `B01`-`B03` | The bundle is readable, which artifacts are present, supplied keys are valid P-256 keys. |
-| Checkout mandate | `CM01`-`CM22`, `CM30`-`CM35` | The chain parses; ES256 only; issuer signature; every disclosure resolves exactly once; nothing is withheld that could hide a limit; the agent key in `cnf.jwk`; the closed mandate is signed by that key and bound to the open one; `aud` and `nonce`; order of events; `checkout_hash` equals the hash of the merchant's signed checkout; merchant signature; checkout status; allowed merchants; allowed line items. |
-| Payment mandate | `PM01`-`PM22`, `PM30`-`PM39` | The same chain checks, plus: the payment is for this checkout; amount range; allowed payees; payment instruments; payment initiators; execution date; budget and recurrence (with history); pre-set claims unchanged. |
-| Across artifacts | `XC01`-`XC04` | Paid amount equals the checkout total; the payee is the checkout merchant (and is not merely the same id under another name); both mandates bind the same agent key and issuer. |
-| Your expectations | `EX01`-`EX05` | The agent key, checkout id, merchant id, total and required constraints you said to expect. |
-| Checkout receipt | `CR01`-`CR07` | Parses; merchant signature; required fields; refers to the closed checkout mandate; outcome; not issued before the mandate. |
-| Payment receipt | `PR01`-`PR07` | The same for the payment processor's receipt. |
-| Across bundles | `LK01`-`LK04` | Only with `--link-payments` (and in `assess`): a copy of the same payment, a payment mandate or a checkout used for two payments, a budget or use limit exceeded by the earlier payments of the run. |
-
-Hostile input (truncated tokens, bad base64, duplicate JSON keys, `alg: none`, oversized or deeply nested data, constraints built to exhaust the CPU) ends as a failed or skipped check or a one-line error. It does not crash or hang.
-
-## What it does not do
-
-- **It does not know whose key a key is.** There is no key discovery in AP2 v0.2. Trust in the issuer's, merchant's and processor's keys has to come from you, and you should pin only the keys of the parties to this transaction.
-- **It cannot see what was withheld.** If an open mandate hides a constraint, the verdict is `FAILED`. Any other hidden part makes it `INCOMPLETE`, because a withheld limit and a harmless decoy look the same. Store open mandates with all their disclosures.
-- **`INCOMPLETE` is not a mild `FAILED`, and it is not a pass.** Whoever assembles a bundle can sometimes turn a failure into `INCOMPLETE` by leaving things out: presenting a mandate with fewer disclosures than were issued makes the link between payment and checkout impossible to recompute, and that looks the same as a payment that points at a different checkout. The report says so. Treat `INCOMPLETE` as "ask for the missing piece", never as "probably fine".
-- **One bundle, one payment, unless you link them.** Verified alone, a bundle cannot show a second use of its mandate. `verify FOLDER --link-payments` (and `assess`) reads the bundles of a run together. A closed payment mandate or a checkout for which the payment processor's signed receipts show two different payments is `FAILED`; copies of a payment, also with another valid signature on any token, count as one payment. When the receipts do not show two payments (a retry, a declined attempt), it is a warning. Budget and use limits are checked against the earlier payments in the folder. Figures given with `--prior-total` and `--prior-uses` are taken on your word.
-- **Linking sees only the folder.** Payments that are not in it are not counted, so linking can show a limit exceeded but never shows it respected; such a bundle stays `INCOMPLETE`. See [docs/linking-payments.md](https://github.com/lifst-coder/ap2-evidence/blob/main/docs/linking-payments.md).
-- **A record is one bundle's result, signed.** Its time is the signer's clock, not an independent timestamp; it shows what the tool found for these bytes with these keys, not that the keys belong to the parties named, and nothing about other bundles. Exit code 0 of `record check` says the record was reproduced, not that the evidence is good: the recorded verdict is on the RESULT line. See [docs/verification-record.md](https://github.com/lifst-coder/ap2-evidence/blob/main/docs/verification-record.md#limits).
-- **An assessment describes a sample.** It covers the test payments in the folder, not your production traffic, and its counts are not rates. See [docs/readiness-assessment.md](https://github.com/lifst-coder/ap2-evidence/blob/main/docs/readiness-assessment.md#what-it-cannot-tell).
-- **No revocation**, **no `x5c` certificate chains** (a token relying on one is reported as not verified unless you supply the key), **no delegation chains longer than open plus closed** (a single directly signed mandate, as in the human-present flow, is supported), no algorithms other than ES256, no AP2 v0.1 Intent and Cart mandates.
-- **Nothing after the receipts:** delivery, refunds, chargebacks. And nothing outside AP2: the x402 settlement layer, card-network messages.
-- **No expiry check against today's date.** Evidence is always expired by the time it is examined, so only the order of events is checked. Use `--at` to test validity at a specific moment.
-- **A flow that produced no signed receipt** (the upstream x402 and human-present samples return an unsigned object) is `INCOMPLETE`: an unsigned receipt proves nothing.
-
-A `VERIFIED` verdict means the artifacts are consistent and correctly signed by the keys given. It is not legal advice and not a decision on a dispute.
-
-## Where AP2's prose, schemas and SDK disagree
-
-Building this against the upstream repository turned up places where the specification text, the JSON schemas and the SDK say different things, for example which bytes a receipt `reference` hashes. Each one, the choice this tool makes, and the upstream file and line are in [docs/spec-notes.md](https://github.com/lifst-coder/ap2-evidence/blob/main/docs/spec-notes.md). If you implement AP2 and read one of them differently, please say so.
-
-## Something looks wrong
-
-A bundle that fails when you think it should pass, or passes when it should fail, is the most useful thing you can report. Run the same command with `--format issue`:
-
-```bash
-ap2-evidence verify purchase.bundle.json --trusted-keys keys.json --format issue
-```
-
-Keep every option you used, the keys in particular. It prints a short block with the version, the verdict and the checks that did not pass. Paste it into a [verification issue](https://github.com/lifst-coder/ap2-evidence/issues/new?template=verification_failure.yml). Use test or sandbox data only: never production tokens, never private keys.
-
-- Considering this for a real system? [Tell us what you need](https://github.com/lifst-coder/ap2-evidence/issues/new?template=evaluation.yml). It takes two minutes and decides what gets built next.
-- Other bugs and ideas: [issues](https://github.com/lifst-coder/ap2-evidence/issues/new/choose).
-- A forged bundle that comes out `VERIFIED`: report it privately, see [SECURITY.md](https://github.com/lifst-coder/ap2-evidence/blob/main/SECURITY.md).
-
-## Use from Python
+### Use from Python
 
 ```python
 import json
@@ -392,6 +416,59 @@ Path("report.json").write_text(report.to_json(), encoding="utf-8")
 `verify_bundle` also takes `expected=`, `history=`, `require_pinned=`, `at=` and `skew=`, the counterparts of the command-line options. `ap2_evidence.assess.assess_paths` and `ap2_evidence.record.make_record` are the Python forms of `assess` and `record make`.
 
 Output formats are described in [docs/output-formats.md](https://github.com/lifst-coder/ap2-evidence/blob/main/docs/output-formats.md). The JSON report, the batch summary, the assessment, the record and the bundle format are fixed by JSON Schemas shipped in the package (`ap2_evidence/schemas/`).
+
+### Something looks wrong
+
+A bundle that fails when you think it should pass, or passes when it should fail, is the most useful thing you can report. Run the same command with `--format issue`:
+
+```bash
+ap2-evidence verify purchase.bundle.json --trusted-keys keys.json --format issue
+```
+
+Keep every option you used, the keys in particular. It prints a short block with the version, the verdict and the checks that did not pass. Paste it into a [verification issue](https://github.com/lifst-coder/ap2-evidence/issues/new?template=verification_failure.yml). Use test or sandbox data only: never production tokens, never private keys.
+
+- Considering this for a real system? [Tell us what you need](https://github.com/lifst-coder/ap2-evidence/issues/new?template=evaluation.yml). It takes two minutes and decides what gets built next.
+- Other bugs and ideas: [issues](https://github.com/lifst-coder/ap2-evidence/issues/new/choose).
+- A forged bundle that comes out `VERIFIED`: report it privately, see [SECURITY.md](https://github.com/lifst-coder/ap2-evidence/blob/main/SECURITY.md).
+
+## How it works
+
+### What it checks
+
+86 checks with stable IDs. Every result that is not a pass carries a machine-readable reason such as `amount_above_max`, a plain sentence, and a suggested next step. The catalogue is in [docs/checks.md](https://github.com/lifst-coder/ap2-evidence/blob/main/docs/checks.md).
+
+| Family | IDs | Covers |
+| :-- | :-- | :-- |
+| Bundle | `B01`-`B03` | The bundle is readable, which artifacts are present, supplied keys are valid P-256 keys. |
+| Checkout mandate | `CM01`-`CM22`, `CM30`-`CM35` | The chain parses; ES256 only; issuer signature; every disclosure resolves exactly once; nothing is withheld that could hide a limit; the agent key in `cnf.jwk`; the closed mandate is signed by that key and bound to the open one; `aud` and `nonce`; order of events; `checkout_hash` equals the hash of the merchant's signed checkout; merchant signature; checkout status; allowed merchants; allowed line items. |
+| Payment mandate | `PM01`-`PM22`, `PM30`-`PM39` | The same chain checks, plus: the payment is for this checkout; amount range; allowed payees; payment instruments; payment initiators; execution date; budget and recurrence (with history); pre-set claims unchanged. |
+| Across artifacts | `XC01`-`XC04` | Paid amount equals the checkout total; the payee is the checkout merchant (and is not merely the same id under another name); both mandates bind the same agent key and issuer. |
+| Your expectations | `EX01`-`EX05` | The agent key, checkout id, merchant id, total and required constraints you said to expect. |
+| Checkout receipt | `CR01`-`CR07` | Parses; merchant signature; required fields; refers to the closed checkout mandate; outcome; not issued before the mandate. |
+| Payment receipt | `PR01`-`PR07` | The same for the payment processor's receipt. |
+| Across bundles | `LK01`-`LK04` | Only with `--link-payments` (and in `assess`): a copy of the same payment, a payment mandate or a checkout used for two payments, a budget or use limit exceeded by the earlier payments of the run. |
+
+Hostile input (truncated tokens, bad base64, duplicate JSON keys, `alg: none`, oversized or deeply nested data, constraints built to exhaust the CPU) ends as a failed or skipped check or a one-line error. It does not crash or hang.
+
+### What it does not do
+
+- **It does not know whose key a key is.** There is no key discovery in AP2 v0.2. Trust in the issuer's, merchant's and processor's keys has to come from you, and you should pin only the keys of the parties to this transaction.
+- **It cannot see what was withheld.** If an open mandate hides a constraint, the verdict is `FAILED`. Any other hidden part makes it `INCOMPLETE`, because a withheld limit and a harmless decoy look the same. Store open mandates with all their disclosures.
+- **`INCOMPLETE` is not a mild `FAILED`, and it is not a pass.** Whoever assembles a bundle can sometimes turn a failure into `INCOMPLETE` by leaving things out: presenting a mandate with fewer disclosures than were issued makes the link between payment and checkout impossible to recompute, and that looks the same as a payment that points at a different checkout. The report says so. Treat `INCOMPLETE` as "ask for the missing piece", never as "probably fine".
+- **One bundle, one payment, unless you link them.** Verified alone, a bundle cannot show a second use of its mandate. `verify FOLDER --link-payments` (and `assess`) reads the bundles of a run together. A closed payment mandate or a checkout for which the payment processor's signed receipts show two different payments is `FAILED`; copies of a payment, also with another valid signature on any token, count as one payment. When the receipts do not show two payments (a retry, a declined attempt), it is a warning. Budget and use limits are checked against the earlier payments in the folder. Figures given with `--prior-total` and `--prior-uses` are taken on your word.
+- **Linking sees only the folder.** Payments that are not in it are not counted, so linking can show a limit exceeded but never shows it respected; such a bundle stays `INCOMPLETE`. See [docs/linking-payments.md](https://github.com/lifst-coder/ap2-evidence/blob/main/docs/linking-payments.md).
+- **A record is one bundle's result, signed.** Its time is the signer's clock, not an independent timestamp; it shows what the tool found for these bytes with these keys, not that the keys belong to the parties named, and nothing about other bundles. Exit code 0 of `record check` says the record was reproduced, not that the evidence is good: the recorded verdict is on the RESULT line. See [docs/verification-record.md](https://github.com/lifst-coder/ap2-evidence/blob/main/docs/verification-record.md#limits).
+- **An assessment describes a sample.** It covers the test payments in the folder, not your production traffic, and its counts are not rates. See [docs/readiness-assessment.md](https://github.com/lifst-coder/ap2-evidence/blob/main/docs/readiness-assessment.md#what-it-cannot-tell).
+- **No revocation**, **no `x5c` certificate chains** (a token relying on one is reported as not verified unless you supply the key), **no delegation chains longer than open plus closed** (a single directly signed mandate, as in the human-present flow, is supported), no algorithms other than ES256, no AP2 v0.1 Intent and Cart mandates.
+- **Nothing after the receipts:** delivery, refunds, chargebacks. And nothing outside AP2: the x402 settlement layer, card-network messages.
+- **No expiry check against today's date.** Evidence is always expired by the time it is examined, so only the order of events is checked. Use `--at` to test validity at a specific moment.
+- **A flow that produced no signed receipt** (the upstream x402 and human-present samples return an unsigned object) is `INCOMPLETE`: an unsigned receipt proves nothing.
+
+A `VERIFIED` verdict means the artifacts are consistent and correctly signed by the keys given. It is not legal advice and not a decision on a dispute.
+
+### Where AP2's prose, schemas and SDK disagree
+
+Building this against the upstream repository turned up places where the specification text, the JSON schemas and the SDK say different things, for example which bytes a receipt `reference` hashes. Each one, the choice this tool makes, and the upstream file and line are in [docs/spec-notes.md](https://github.com/lifst-coder/ap2-evidence/blob/main/docs/spec-notes.md). If you implement AP2 and read one of them differently, please say so.
 
 ## Development
 
